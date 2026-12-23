@@ -1,6 +1,7 @@
 name = "divaliskid-ai"
+main = "worker.js"
 compatibility_date = "2026-12-23"
-compatibility_flags = ["nodejs_compat"]
 
 [assets]
 directory = "./dist"
+binding = "ASSETS"
