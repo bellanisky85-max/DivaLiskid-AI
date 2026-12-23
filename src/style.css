@@ -1,3 +1,4 @@
+
 * {
   margin: 0;
   padding: 0;
@@ -7,9 +8,165 @@
 body {
   font-family: Arial, sans-serif;
   background: #090014;
-  color: white;
+  color: #ffffff;
 }
 
-#root {
+.app {
   min-height: 100vh;
+  background: radial-gradient(circle at top, #28104b, #090014 65%);
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 7%;
+  border-bottom: 1px solid #392052;
+}
+
+.topbar h2 {
+  color: #f5c75e;
+}
+
+.status {
+  color: #c8b8dc;
+  font-size: 13px;
+}
+
+.main {
+  width: 90%;
+  max-width: 1000px;
+  margin: auto;
+  padding: 65px 0;
+}
+
+.welcome {
+  text-align: center;
+  margin-bottom: 45px;
+}
+
+.crown {
+  font-size: 48px;
+  margin-bottom: 15px;
+}
+
+.welcome h1 {
+  color: #f5c75e;
+  font-size: clamp(28px, 5vw, 45px);
+  margin-bottom: 15px;
+}
+
+.welcome p {
+  color: #c8b8dc;
+  line-height: 1.7;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-bottom: 40px;
+}
+
+.feature,
+.chat {
+  background: #170d29;
+  border: 1px solid #392052;
+  border-radius: 16px;
+  padding: 23px;
+}
+
+.feature span {
+  font-size: 28px;
+}
+
+.feature h3 {
+  color: #f5c75e;
+  margin: 13px 0 8px;
+}
+
+.feature p,
+.empty,
+.chat small {
+  color: #b9a9ce;
+  line-height: 1.6;
+}
+
+.chat h2 {
+  color: #f5c75e;
+  margin-bottom: 20px;
+}
+
+.messages {
+  min-height: 100px;
+  margin-bottom: 15px;
+}
+
+.message {
+  background: #28183c;
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+
+.message strong {
+  color: #f5c75e;
+}
+
+.message p {
+  margin-top: 6px;
+}
+
+.input-area {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 13px;
+}
+
+.input-area input {
+  flex: 1;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #65418b;
+  border-radius: 10px;
+  background: #0e0719;
+  color: white;
+  outline: none;
+}
+
+.input-area button {
+  padding: 0 22px;
+  border: none;
+  border-radius: 10px;
+  background: #f5c75e;
+  color: #170d29;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.input-area button:hover {
+  background: #ffe08a;
+}
+
+@media (max-width: 600px) {
+  .features {
+    grid-template-columns: 1fr;
+  }
+
+  .topbar {
+    padding: 18px 5%;
+  }
+
+  .main {
+    padding: 40px 0;
+  }
+
+  .input-area {
+    flex-direction: column;
+  }
+
+  .input-area button {
+    padding: 14px;
+  }
 }
