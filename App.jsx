@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import Wallet from "./Wallet.jsx";
 import Auth from "./Auth.jsx";
@@ -41,7 +40,7 @@ function App() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  async function sendMessage() {
+  function sendMessage() {
     if (!message.trim()) return;
 
     setMessages((previous) => [
@@ -68,6 +67,8 @@ function App() {
     return <Auth onLogin={setSession} />;
   }
 
+  const user = session.user;
+
   return (
     <div className="app">
       <header className="topbar">
@@ -77,7 +78,7 @@ function App() {
 
       <main className="main">
         <p className="status">
-          Signed in: {session.user.email}
+          Signed in: {user.email}
         </p>
 
         <nav className="navigation">
@@ -161,11 +162,53 @@ function App() {
           </section>
         )}
 
+        {page === "My Account" && (
+          <section className="chat">
+            <h2>👤 My Account</h2>
+            <p>Manage your DivaLiskid AI account.</p>
+
+            <div className="feature">
+              <h3>Account email</h3>
+              <p>{user.email}</p>
+            </div>
+
+            <div className="feature">
+              <h3>Account ID</h3>
+              <p>{user.id}</p>
+            </div>
+
+            <div className="feature">
+              <h3>Account created</h3>
+              <p>
+                {new Date(user.created_at).toLocaleDateString()}
+              </p>
+            </div>
+
+            <div className="feature">
+              <h3>Account status</h3>
+              <p>
+                {user.email_confirmed_at
+                  ? "Email confirmed"
+                  : "Email confirmation pending"}
+              </p>
+            </div>
+
+            <button onClick={() => setPage("Wallet")}>
+              Open My Wallet
+            </button>
+
+            <button onClick={signOut}>
+              Sign out of account
+            </button>
+          </section>
+        )}
+
         {page === "Wallet" && <Wallet />}
 
         {page !== "Home" &&
           page !== "AI Chat" &&
-          page !== "Wallet" && (
+          page !== "Wallet" &&
+          page !== "My Account" && (
             <section className="chat">
               <h2>{page}</h2>
               <p className="empty">
