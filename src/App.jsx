@@ -1,11 +1,101 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Wallet from "./Wallet.jsx";
+import Auth from "./Auth.jsx";
+import { supabase } from "./supabase.js";
 
 function App() {
   const [page, setPage] = useState("Home");
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
+  const [session, setSession] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+    });
+
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange(
+      (_event, newSession) => {
+        setSession(newSession);
+      }
+    );
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  async function sendMessage() {
+    const text = message.trim();
+
+    if (!text || loading || !session) return;
+
+    const nextMessages = [
+      ...messages,
+      { role: "user", content: text }
+    ].slice(-20);
+
+    setMessages(nextMessages);
+    setMessage("");
+    setError("");
+    setLoading(true);
+
+    try {
+      const response = await fetch(
+        "/.netlify/functions/chat",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`
+          },
+          body: JSON.stringify({
+            messages: nextMessages
+          })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.error || "The AI service is unavailable."
+        );
+      }
+
+      setMessages([
+        ...nextMessages,
+        {
+          role: "assistant",
+          content: result.reply
+        }
+      ]);
+    } catch (err) {
+      setError(
+        err.message || "Unable to connect. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function signOut() {
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+
+    setMessages([]);
+    setPage("Home");
+  }
+
+  if (!session) {
+    return <Auth onLogin={setSession} />;
+  }
 
   const menu = [
     "Home",
@@ -16,17 +106,6 @@ function App() {
     "My Account",
     "Wallet"
   ];
-
-  function sendMessage() {
-    if (!message.trim()) return;
-
-    setMessages([
-      ...messages,
-      { role: "You", text: message }
-    ]);
-
-    setMessage("");
-  }
 
   return (
     <div className="app">
@@ -48,34 +127,32 @@ function App() {
           ))}
         </nav>
 
-        <section className="welcome">
-          <div className="crown">👑</div>
-          <h1>
-            {page === "Home"
-              ? "Welcome to DivaLiskid AI"
-              : page}
-          </h1>
-          <p>
-            One intelligent workspace for chatting,
-            researching, writing and building.
-          </p>
-        </section>
-
         {page === "Home" && (
-          <section className="features">
-            {menu.slice(1).map((item) => (
-              <button
-                className="feature"
-                key={item}
-                onClick={() => setPage(item)}
-              >
-                <h3>{item}</h3>
-                <p>
-                  Open your {item.toLowerCase()} workspace.
-                </p>
-              </button>
-            ))}
-          </section>
+          <>
+            <section className="welcome">
+              <div className="crown">👑</div>
+              <h1>Welcome to DivaLiskid AI</h1>
+              <p>
+                One intelligent workspace for chatting,
+                researching, writing and building.
+              </p>
+            </section>
+
+            <section className="features">
+              {menu.slice(1).map((item) => (
+                <button
+                  className="feature"
+                  key={item}
+                  onClick={() => setPage(item)}
+                >
+                  <h3>{item}</h3>
+                  <p>
+                    Open your {item.toLowerCase()} workspace.
+                  </p>
+                </button>
+              ))}
+            </section>
+          </>
         )}
 
         {page === "AI Chat" && (
@@ -83,19 +160,33 @@ function App() {
             <h2>Chat with DivaLiskid AI</h2>
 
             <div className="messages">
-              {messages.length === 0 ? (
+              {messages.length === 0 && (
                 <p className="empty">
-                  Your conversation will appear here.
+                  Hello! What would you like help with today?
                 </p>
-              ) : (
-                messages.map((item, index) => (
-                  <div className="message" key={index}>
-                    <strong>{item.role}</strong>
-                    <p>{item.text}</p>
-                  </div>
-                ))
+              )}
+
+              {messages.map((item, index) => (
+                <div className="message" key={index}>
+                  <strong>
+                    {item.role === "user"
+                      ? "You"
+                      : "DivaLiskid AI"}
+                  </strong>
+                  <p>{item.content}</p>
+                </div>
+              ))}
+
+              {loading && (
+                <p className="empty">
+                  DivaLiskid AI is thinking...
+                </p>
               )}
             </div>
+
+            {error && (
+              <p role="alert">{error}</p>
+            )}
 
             <div className="input-area">
               <input
@@ -105,25 +196,52 @@ function App() {
                   if (e.key === "Enter") sendMessage();
                 }}
                 placeholder="Ask DivaLiskid AI anything..."
+                disabled={loading}
               />
 
-              <button onClick={sendMessage}>
-                Send
+              <button
+                onClick={sendMessage}
+                disabled={loading || !message.trim()}
+              >
+                {loading ? "Please wait..." : "Send"}
               </button>
             </div>
 
             <small>
-              AI responses will be enabled when we connect
-              the AI service.
+              Your AI assistant is connected through a secure
+              server function.
             </small>
           </section>
         )}
 
         {page === "Wallet" && <Wallet />}
 
+        {page === "My Account" && (
+          <section className="chat">
+            <h2>My Account</h2>
+            <p>Email: {session.user.email}</p>
+            <p>User ID: {session.user.id}</p>
+            <p>
+              Account created:{" "}
+              {new Date(
+                session.user.created_at
+              ).toLocaleDateString()}
+            </p>
+
+            <button onClick={() => setPage("Wallet")}>
+              Open Wallet
+            </button>
+
+            <button onClick={signOut}>
+              Sign Out
+            </button>
+          </section>
+        )}
+
         {page !== "Home" &&
           page !== "AI Chat" &&
-          page !== "Wallet" && (
+          page !== "Wallet" &&
+          page !== "My Account" && (
             <section className="chat">
               <h2>{page}</h2>
               <p className="empty">
