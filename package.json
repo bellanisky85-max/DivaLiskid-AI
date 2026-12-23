@@ -1,3 +1,4 @@
+
 {
   "name": "divaliskid-ai",
   "private": true,
@@ -8,6 +9,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@supabase/supabase-js": "latest",
     "@vitejs/plugin-react": "latest",
     "lucide-react": "latest",
     "react": "latest",
