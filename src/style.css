@@ -226,3 +226,26 @@ body,.app-shell{background:#fff;color:#202123}
 .browser-footer button,.browser-footer span{color:#666}
 .browser-footer small{color:#888}
 .auth-loading{background:#fff;color:#202123}
+
+
+/* Stronger high-contrast light theme and compact plus-only file control */
+:root{color:#050505;font-weight:500}
+body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
+.sidebar{background:#f8f8f8;color:#050505}
+.brand,.topbar-title,.dashboard-welcome h1,.chat-heading h1,.welcome-prompt h2,.feature-panel h1{color:#050505;font-weight:800}
+.nav-label,.dashboard-welcome p,.feature-panel p,.tool-card>span:not(.tool-card-icon),.dashboard-note,.chat-heading p,.welcome-prompt p,.composer-hint{color:#292929}
+.side-nav button,.new-chat,.tool-card,.suggestion-row button,.browser-actions button{color:#080808;font-weight:650}
+.tool-card strong{color:#050505;font-weight:800}
+.tool-card{border-color:#d5d5d5}
+.tool-card-icon{background:#ededed;color:#050505;font-weight:800}
+.message-body strong{color:#050505;font-weight:800}
+.message-body p,.user-message .message-body p{color:#111;font-weight:500}
+.composer{border:1.5px solid #bdbdbd;background:#fff}
+.composer textarea{color:#050505;font-weight:500}
+.composer textarea::placeholder{color:#555;font-weight:500}
+.attach-button{width:38px;height:38px;flex-basis:38px;background:#ededed;color:#050505}
+.attach-button .attach-label{display:none}
+.attach-button .attach-symbol{display:block;font-size:27px;line-height:1;font-weight:800}
+.send-button{background:#050505;color:#fff}
+.user-email,.file-chip,.file-chip button{color:#111}
+.browser-address input,.browser-tab>button:first-child,.browser-footer button,.browser-footer span{color:#111}
