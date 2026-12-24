@@ -256,3 +256,10 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
 .home-button span:first-child{font-size:20px;line-height:1;font-weight:900}
 .home-button:hover,.home-button:focus-visible{background:#ededed;border-color:#000;outline:2px solid #777;outline-offset:2px}
 @media(max-width:760px){.home-button{min-height:35px;padding:6px 11px;font-size:11px}}
+
+/* Sidebar return control */
+.sidebar-top{height:48px;display:flex;align-items:center;justify-content:flex-end;padding:0 5px 8px;margin-bottom:8px;border-bottom:1px solid #e5e5e5}
+.sidebar-back{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:6px 12px;border:1.5px solid #111;border-radius:20px;background:#fff;color:#050505;font-size:12px;font-weight:800}
+.sidebar-back span:first-child{font-size:20px;line-height:1;font-weight:900}
+.sidebar-back:hover,.sidebar-back:focus-visible{background:#ededed;outline:2px solid #777;outline-offset:2px}
+.home-button{display:none!important}
