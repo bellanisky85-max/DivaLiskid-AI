@@ -161,7 +161,6 @@ function App() {
 
 
         {(page === "AI Chat" || page === "Dashboard") && <section className="chat-workspace">
-          <div className="chat-heading"><span className="assistant-avatar">D</span><div><h1>DivaLiskid AI</h1><p>Your intelligent assistant</p></div></div>
           <div className="messages">
             {messages.length === 0 && <div className="welcome-prompt"><span className="welcome-mark">✳</span><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p><div className="suggestion-row"><button onClick={() => setMessage("Help me research this topic: ")}>⌕ Research a topic</button><button onClick={() => setMessage("Help me write some code for: ")}>⌘ Write code</button></div></div>}
             {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p></div></div>)}
