@@ -185,3 +185,12 @@ body,.app-shell,.app-content,.app-topbar,.page-main,.dashboard,.chat-workspace,.
 .browser-tab button:first-child,.browser-footer button,.browser-footer span{color:#222!important}
 .browser-footer strong{color:#111!important}
 @media(max-width:760px){.back-dashboard{padding:6px 8px}.topbar-title{font-size:12px}}
+
+/* Final contrast pass for the light interface */
+.message-body p{color:#111!important}
+.user-message{background:#f1f1f1!important;border-color:#e3e3e3!important}
+.thinking{color:#444!important}
+.welcome-mark{color:#111!important}
+.suggestion-row button{background:#fff!important;color:#111!important;border-color:#ddd!important}
+.sidebar-user{border-color:#e3e3e3!important}.user-email{color:#333!important}.sidebar-user button{color:#333!important}
+.tool-card:hover{background:#f8f8f8!important;border-color:#cfcfcf!important}
