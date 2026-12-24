@@ -42,7 +42,12 @@ function App() {
     setError("");
     const added = [];
     for (const file of chosen) {
-      const allowedExtension = /\\.(pdf|txt|csv|jpg|jpeg|png|webp|gif|doc|docx|xls|xlsx|ppt|pptx)$/i.test(file.name);\n      if (!allowedExtension) {\n        setError(file.name + " is not a supported file. Choose a PDF, document, spreadsheet, presentation, image, TXT or CSV file.");\n        continue;\n      }\n      if (file.size > MAX_FILE_SIZE) {
+      const allowedExtension = /\.(pdf|txt|csv|jpg|jpeg|png|webp|gif|doc|docx|xls|xlsx|ppt|pptx)$/i.test(file.name);
+      if (!allowedExtension) {
+        setError(file.name + " is not a supported file. Choose a PDF, document, spreadsheet, presentation, image, TXT or CSV file.");
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE) {
         setError(file.name + " is larger than the 20 MB per-file limit.");
         continue;
       }
