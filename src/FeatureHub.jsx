@@ -4,6 +4,8 @@ import { supabase } from "./supabase.js";
 const featureGroups = [
   { title: "AI intelligence", items: [
     ["Power Research","Deep research plans, source review and structured reports.","Available through AI chat"],
+    ["Coding","Write, explain and debug code and websites.","Available through AI chat"],
+    ["Creative Studio","Develop writing, design concepts and creative ideas.","Available through AI chat"],
     ["Coding & App Builder","Plan, write, explain and debug code and websites.","Chat workspace"],
     ["AI Memory","A place to manage remembered preferences and project context.","Setup required"],
     ["Documents","Create, organize and work with documents and files.","File reading upgrade required"]
