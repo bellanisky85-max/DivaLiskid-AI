@@ -252,7 +252,7 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
 
 
 /* Always-visible return-to-dashboard control */
-.home-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;padding:7px 12px;border:1.5px solid #bdbdbd;border-radius:20px;background:#fff;color:#050505;font-size:12px;font-weight:800}
-.home-button span:first-child{font-size:19px;line-height:1}
-.home-button:hover{background:#ededed;border-color:#777}
-@media(max-width:760px){.home-button{padding:6px 10px;font-size:12px}}
+.home-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;min-height:36px;padding:7px 13px;border:2px solid #111;border-radius:20px;background:#fff;color:#050505;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 1px 3px #00000012}
+.home-button span:first-child{font-size:20px;line-height:1;font-weight:900}
+.home-button:hover,.home-button:focus-visible{background:#ededed;border-color:#000;outline:2px solid #777;outline-offset:2px}
+@media(max-width:760px){.home-button{min-height:35px;padding:6px 11px;font-size:11px}}
