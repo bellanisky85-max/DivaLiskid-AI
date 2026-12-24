@@ -136,3 +136,93 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 .browser-footer button,.browser-footer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:transparent;color:#aaa;font-size:10px}
 .browser-footer small{grid-column:1/-1;color:#777;font-size:9px}
 @media(max-width:600px){.browser-toolbar{padding:8px}.browser-footer{padding:7px 9px;gap:4px}.browser-footer>div{gap:5px}.browser-actions button{padding:6px 8px}.browser-address input{font-size:11px}}
+
+
+/* DivaLiskid AI light appearance: white surfaces and dark text */
+:root{color-scheme:light;color:#202123;background:#fff}
+body,.app-shell{background:#fff;color:#202123}
+.sidebar{background:#f7f7f8;color:#202123;border-right-color:#e5e5e5}
+.brand{color:#202123}
+.brand-mark,.assistant-avatar{background:#202123;color:#fff}
+.new-chat{border-color:#dedede;background:#fff;color:#202123}
+.new-chat:hover,.side-nav button:hover{background:#ececec}
+.nav-label{color:#777}
+.side-nav button{color:#444}
+.side-nav button.selected{background:#e9e9eb;color:#171717}
+.nav-icon{color:#555}
+.sidebar-user{border-top-color:#e5e5e5}
+.user-dot{background:#e5e5e5;color:#202123}
+.user-email{color:#555}
+.sidebar-user button{color:#555}
+.app-topbar{background:#fff;border-bottom-color:#e5e5e5}
+.topbar-title{color:#333}
+.mobile-menu{color:#333}
+.voice-top-button{border-color:#ddd;background:#fff;color:#333}
+.voice-top-button:hover,.voice-mode-button:hover{background:#f0f0f0;border-color:#bbb}
+.page-main{background:#fff}
+.eyebrow{color:#555}
+.dashboard-welcome h1{color:#202123}
+.dashboard-welcome p,.feature-panel p{color:#666}
+.tool-card{border-color:#e5e5e5;background:#fff;color:#202123}
+.tool-card:hover{background:#f8f8f8;border-color:#bdbdbd}
+.tool-card-icon{background:#f0f0f0;color:#333}
+.tool-card>span:not(.tool-card-icon){color:#666}
+.tool-card i{color:#555}
+.dashboard-note{color:#777}
+.dashboard-note span{color:#444}
+.chat-heading{border-bottom-color:#e5e5e5}
+.chat-heading h1{color:#202123}
+.chat-heading p{color:#777}
+.voice-mode-button{border-color:#ddd;background:#f7f7f7;color:#333}
+.welcome-mark{color:#333}
+.welcome-prompt h2{color:#202123}
+.welcome-prompt p{color:#777}
+.suggestion-row button{border-color:#ddd;background:#fff;color:#333}
+.user-message{border-color:#e5e5e5;background:#f4f4f4}
+.message-body p{color:#303030}
+.thinking{color:#666}
+.composer-area{background:#fff}
+.composer{border-color:#d9d9d9;background:#fff;box-shadow:0 2px 8px #0000000a}
+.composer:focus-within{border-color:#888}
+.composer textarea{color:#202123}
+.composer textarea::placeholder{color:#777}
+.attach-button,.mic-button{background:#f0f0f0;color:#333}
+.attach-button:hover,.mic-button:hover{background:#e5e5e5}
+.send-button{background:#202123;color:#fff}
+.send-button:hover{background:#444}
+.file-chip{border-color:#e1e1e1;background:#f7f7f7;color:#333}
+.file-chip button{color:#666}
+.composer-hint{color:#888}
+.attachment-error{color:#b42318}
+.feature-panel{border-color:#e5e5e5;background:#fff}
+.feature-panel h1{color:#202123}
+.feature-panel button{background:#202123;color:#fff}
+.voice-overlay{background:radial-gradient(ellipse at center,#f5f5f5 0%,#fff 70%);color:#202123}
+.voice-close{border-color:#ddd;background:#fff;color:#222}
+.voice-center h2{color:#202123}
+.voice-center p{color:#666}
+.voice-orb{background:radial-gradient(circle at 35% 25%,#777,#292929 65%,#111);box-shadow:0 0 0 12px #0000000a,0 0 55px #00000020}
+.voice-orb.listening{box-shadow:0 0 0 18px #0000000c,0 0 75px #00000030}
+.voice-actions button{border-color:#ddd;background:#fff;color:#333}
+.voice-center small{color:#777}
+.browser-workspace{background:#fff;color:#202123}
+.browser-toolbar{border-bottom-color:#e5e5e5;background:#fff}
+.browser-tab{border-color:#e5e5e5;background:#f7f7f7}
+.browser-tab.active{background:#eee;border-color:#ccc}
+.browser-tab>button:first-child{color:#333}
+.browser-tab .tab-close{color:#666}
+.browser-add-tab{border-color:#ddd;background:#f7f7f7;color:#333}
+.browser-address{border-color:#ddd;background:#f7f7f7}
+.browser-lock{color:#555}
+.browser-address input{color:#202123}
+.browser-address input::placeholder{color:#777}
+.browser-address button{background:#202123;color:#fff}
+.browser-actions button{border-color:#ddd;background:#fff;color:#444}
+.browser-home{background:#fff;color:#202123}
+.browser-home p{color:#777}
+.browser-shortcuts button{border-color:#ddd;background:#f7f7f7;color:#333}
+.browser-footer{border-top-color:#e5e5e5;background:#fff}
+.browser-footer strong{color:#444}
+.browser-footer button,.browser-footer span{color:#666}
+.browser-footer small{color:#888}
+.auth-loading{background:#fff;color:#202123}
