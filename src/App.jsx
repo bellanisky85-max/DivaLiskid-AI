@@ -39,7 +39,7 @@ function App() {
     const nextMessages = [
       ...messages,
       { role: "user", content: text }
-    ].slice(-20);
+    ];
 
     setMessages(nextMessages);
     setMessage("");
