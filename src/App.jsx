@@ -170,7 +170,7 @@ function App() {
           <div className="composer-area">
             {pendingFiles.length > 0 && <div className="pending-files">{pendingFiles.map(file => <div className="file-chip" key={file.id}>📎 <span>{file.name}</span><button onClick={() => setPendingFiles(items => items.filter(item => item.id !== file.id))}>×</button></div>)}</div>}
             <div className="composer">
-              <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept="*/*" onChange={addAttachments}/>
+              <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept="image/*,application/pdf,text/plain,text/csv,.txt,.csv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={addAttachments}/>
               <button className="attach-button" type="button" title="Attach a file, photo or PDF" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}><span className="attach-symbol">＋</span><span className="attach-label">Attach</span></button>
               <textarea value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI" rows={1} disabled={loading}/>
               <button className="mic-button" onClick={() => { setVoiceOpen(true); }} title="Voice mode">◉</button>
