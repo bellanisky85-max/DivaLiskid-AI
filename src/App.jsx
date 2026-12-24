@@ -7,9 +7,19 @@ import { supabase } from "./supabase.js";
 
 const BUCKET = "user-attachments";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
+const tools = [
+  { name: "AI Chat", icon: "✳", desc: "Chat with your intelligent assistant", group: "AI workspace" },
+  { name: "Power Research", icon: "⌕", desc: "Explore topics and organize findings", group: "AI workspace" },
+  { name: "Coding", icon: "⌘", desc: "Write, explain and debug code", group: "AI workspace" },
+  { name: "Creative Studio", icon: "✧", desc: "Create and develop ideas", group: "Create" },
+  { name: "Browser", icon: "◎", desc: "Browse the web in a full-screen workspace", group: "Explore" },
+  { name: "My Files", icon: "▤", desc: "Your attached and saved files", group: "Explore" },
+  { name: "Wallet", icon: "◈", desc: "Manage your account wallet", group: "Account" },
+  { name: "My Account", icon: "◉", desc: "Profile and account settings", group: "Account" }
+];
 
 function App() {
-  const [page, setPage] = useState("AI Chat");
+  const [page, setPage] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
@@ -18,15 +28,17 @@ function App() {
   const [uploading, setUploading] = useState(false);
   const [pendingFiles, setPendingFiles] = useState([]);
   const [error, setError] = useState("");
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState("Tap the microphone and speak");
   const fileInputRef = useRef(null);
   const messageEndRef = useRef(null);
+  const recognitionRef = useRef(null);
 
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, newSession) => setSession(newSession)
-    );
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
     return () => subscription.unsubscribe();
   }, []);
 
@@ -34,141 +46,159 @@ function App() {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, loading]);
 
+  useEffect(() => () => {
+    try { recognitionRef.current?.stop(); } catch {}
+    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+  }, []);
+
   async function addAttachments(event) {
     const chosen = Array.from(event.target.files || []);
     event.target.value = "";
     if (!chosen.length || !session?.user?.id || !supabase) return;
-    setUploading(true);
-    setError("");
+    setUploading(true); setError("");
     const added = [];
     for (const file of chosen) {
-      const allowedExtension = /\.(pdf|txt|csv|jpg|jpeg|png|webp|gif|doc|docx|xls|xlsx|ppt|pptx)$/i.test(file.name);
-      if (!allowedExtension) {
-        setError(file.name + " is not a supported file. Choose a PDF, document, spreadsheet, presentation, image, TXT or CSV file.");
-        continue;
+      if (!/\.(pdf|txt|csv|jpg|jpeg|png|webp|gif|doc|docx|xls|xlsx|ppt|pptx)$/i.test(file.name)) {
+        setError(file.name + " is not a supported file."); continue;
       }
-      if (file.size > MAX_FILE_SIZE) {
-        setError(file.name + " is larger than the 20 MB per-file limit.");
-        continue;
-      }
+      if (file.size > MAX_FILE_SIZE) { setError(file.name + " is larger than the 20 MB per-file limit."); continue; }
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
       const path = session.user.id + "/" + crypto.randomUUID() + "-" + safeName;
-      const { error: uploadError } = await supabase.storage.from(BUCKET)
-        .upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
-      if (uploadError) {
-        setError(uploadError.message);
-        continue;
-      }
+      const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+      if (uploadError) { setError(uploadError.message); continue; }
       let textContent = "";
-      if ((file.type === "text/plain" || file.type === "text/csv" || /\.(txt|csv)$/i.test(file.name)) && file.size <= 100000) {
-        textContent = await file.text();
-      }
+      if ((file.type === "text/plain" || file.type === "text/csv" || /\.(txt|csv)$/i.test(file.name)) && file.size <= 100000) textContent = await file.text();
       added.push({ id: path, name: file.name, size: file.size, type: file.type, textContent });
     }
-    setPendingFiles((current) => [...current, ...added]);
-    setUploading(false);
+    setPendingFiles(current => [...current, ...added]); setUploading(false);
   }
 
-  async function sendMessage() {
-    const text = message.trim();
+  async function sendMessage(override) {
+    const text = (override ?? message).trim();
     if ((!text && pendingFiles.length === 0) || loading || !session) return;
-    const attachmentContext = pendingFiles.map((file) =>
-      file.textContent
-        ? "\\n\\n[Text from attached file: " + file.name + "]\\n" + file.textContent
-        : "\\n\\n[Attached file saved in private library: " + file.name + ". This file is attached to this chat, but its contents are not yet readable by the AI.]"
-    ).join("");
-    const userContent = (text || "Please see my attached file(s).") + attachmentContext;
-    const nextMessages = [...messages, { role: "user", content: userContent }];
-    setMessages(nextMessages);
-    setMessage("");
-    setPendingFiles([]);
-    setError("");
-    setLoading(true);
+    const context = pendingFiles.map(file => file.textContent
+      ? "\n\n[Text from attached file: " + file.name + "]\n" + file.textContent
+      : "\n\n[Attached file saved privately: " + file.name + ". Its contents are not yet readable by the AI.]").join("");
+    const next = [...messages, { role: "user", content: (text || "Please see my attached file(s).") + context }];
+    setMessages(next); setMessage(""); setPendingFiles([]); setError(""); setLoading(true);
     try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ messages: nextMessages })
-      });
-      const responseText = await response.text();
-      let result;
-      try { result = JSON.parse(responseText); }
-      catch { throw new Error("The AI server returned an invalid response. Please try again."); }
+      const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ messages: next }) });
+      const body = await response.text(); let result;
+      try { result = JSON.parse(body); } catch { throw new Error("The AI server returned an invalid response. Please try again."); }
       if (!response.ok) throw new Error(result.error || "The AI service is unavailable.");
-      if (!result.reply) throw new Error("The AI server did not return a reply. Please try again.");
-      setMessages([...nextMessages, { role: "assistant", content: result.reply }]);
-    } catch (err) {
-      setError(err.message || "Unable to connect. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+      if (!result.reply) throw new Error("The AI server did not return a reply.");
+      setMessages([...next, { role: "assistant", content: result.reply }]);
+      if (voiceOpen && window.speechSynthesis) {
+        const utterance = new SpeechSynthesisUtterance(result.reply);
+        utterance.rate = 1; window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance);
+      }
+    } catch (err) { setError(err.message || "Unable to connect. Please try again."); }
+    finally { setLoading(false); }
+  }
+
+  function startVoice() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) { setVoiceStatus("Voice input is not supported in this browser. Try Chrome on Android."); return; }
+    try { recognitionRef.current?.stop(); } catch {}
+    const recognition = new SpeechRecognition();
+    recognition.lang = navigator.language || "en-NG"; recognition.interimResults = false; recognition.continuous = false;
+    recognition.onstart = () => { setListening(true); setVoiceStatus("Listening… speak now"); };
+    recognition.onerror = event => { setListening(false); setVoiceStatus(event.error === "not-allowed" ? "Microphone permission was denied." : "Voice input stopped. Tap the microphone to try again."); };
+    recognition.onend = () => setListening(false);
+    recognition.onresult = event => {
+      const spoken = event.results[0][0].transcript.trim();
+      const command = spoken.toLowerCase();
+      const destinations = { dashboard: "Dashboard", home: "Dashboard", chat: "AI Chat", browser: "Browser", research: "Power Research", coding: "Coding", "creative studio": "Creative Studio", wallet: "Wallet", files: "My Files", account: "My Account" };
+      const match = Object.keys(destinations).find(key => command === "open " + key || command === "go to " + key);
+      if (match) { setPage(destinations[match]); setVoiceStatus("Opening " + destinations[match]); }
+      else { setMessage(spoken); setVoiceStatus("Ready to send: " + spoken); }
+    };
+    recognitionRef.current = recognition; recognition.start();
   }
 
   async function signOut() {
     if (supabase) await supabase.auth.signOut();
-    setMessages([]);
-    setPage("AI Chat");
+    setMessages([]); setPage("Dashboard");
   }
 
   if (!session) return <Auth onLogin={setSession} />;
-
   const isAdmin = session.user.app_metadata?.role === "admin";
   const canViewAdmin = isAdmin || session.user.email === "bellanisky@gmail.com";
-  const menu = ["AI Chat", "Browser", "Power Research", "Coding", "Creative Studio", "My Account", "Wallet", ...(canViewAdmin ? ["Admin Dashboard"] : [])];
 
-  return (
-    <div className="app">
-      <header className="topbar">
-        <button className="brand-button" onClick={() => setPage("AI Chat")} aria-label="DivaLiskid AI home">
-          <span className="brand-mark">D</span><span>DivaLiskid AI</span>
-        </button>
-        <div className="topbar-right"><span className="status">AI workspace</span></div>
+  return <div className="app-shell">
+    <aside className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
+      <button className="brand" onClick={() => setPage("Dashboard")}><span className="brand-mark">D</span><span>DivaLiskid AI</span></button>
+      <button className="new-chat" onClick={() => { setMessages([]); setPage("AI Chat"); setPendingFiles([]); setSidebarOpen(false); }}>＋ <span>New chat</span></button>
+      <div className="nav-label">WORKSPACE</div>
+      <nav className="side-nav">
+        {tools.slice(0,4).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}
+      </nav>
+      <div className="nav-label">EXPLORE</div>
+      <nav className="side-nav">
+        {tools.slice(4,6).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}
+      </nav>
+      <div className="nav-label">ACCOUNT</div>
+      <nav className="side-nav">
+        {tools.slice(6).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}
+        {canViewAdmin && <button className={page === "Admin Dashboard" ? "selected" : ""} onClick={() => { setPage("Admin Dashboard"); setSidebarOpen(false); }}><span className="nav-icon">▣</span>Admin Dashboard</button>}
+      </nav>
+      <div className="sidebar-user"><span className="user-dot">{(session.user.email || "U")[0].toUpperCase()}</span><span className="user-email">{session.user.email}</span><button onClick={signOut} title="Sign out">↪</button></div>
+    </aside>
+
+    <div className="app-content">
+      <header className="app-topbar">
+        <button className="mobile-menu" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle menu">☰</button>
+        <div className="topbar-title">{page === "Dashboard" ? "Your AI workspace" : page}</div>
+        <button className="voice-top-button" onClick={() => setVoiceOpen(true)}>◉ <span>Voice</span></button>
       </header>
-      <div className="workspace">
-        <aside className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
-          <button className="new-chat-button" onClick={() => { setMessages([]); setPage("AI Chat"); setPendingFiles([]); setSidebarOpen(false); }}>＋ <span>New chat</span></button>
-          <nav className="navigation" aria-label="Main navigation">
-            {menu.map((item) => <button key={item} className={page === item ? "active" : ""} onClick={() => { setPage(item); setSidebarOpen(false); }}>{item === "AI Chat" ? "◉" : item === "Browser" ? "◎" : item === "Power Research" ? "⌕" : item === "Coding" ? "⌘" : item === "Creative Studio" ? "✧" : item === "My Account" ? "◌" : item === "Wallet" ? "▤" : "▣"} <span>{item}</span></button>)}
-          </nav>
-          <div className="sidebar-bottom"><span>{session.user.email}</span><button onClick={signOut}>Sign out</button></div>
-        </aside>
 
-        <main className={page === "AI Chat" ? "main chat-main" : "main"}>
-          {page === "AI Chat" && <section className="chat-workspace">
-            <div className="chat-heading"><span className="assistant-avatar">D</span><div><h1>DivaLiskid AI</h1><p>Your intelligent assistant</p></div></div>
-            <div className="messages">
-              {messages.length === 0 && <div className="welcome-prompt"><h2>What can I help with?</h2><p>Ask anything, explore an idea, or attach a file to get started.</p></div>}
-              {messages.map((item, index) => <div className={`message ${item.role === "user" ? "user-message" : "assistant-message"}`} key={index}>
-                {item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}
-                <div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p></div>
-              </div>)}
-              {loading && <div className="thinking"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking…</span></div>}
-              <div ref={messageEndRef} />
-            </div>
-            <div className="composer-area">
-              {pendingFiles.length > 0 && <div className="pending-files">{pendingFiles.map((file) => <div className="file-chip" key={file.id}><span>📎</span><span className="file-chip-name">{file.name}</span><button aria-label={"Remove " + file.name} onClick={() => setPendingFiles((items) => items.filter((item) => item.id !== file.id))}>×</button></div>)}</div>}
-              <div className="composer">
-                <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept="*/*" onChange={addAttachments} />
-                <button className="attach-button" type="button" title="Attach files (PDF, documents, images and more)" aria-label="Attach files" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}>＋</button>
-                <textarea value={message} onChange={(e) => setMessage(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI" rows={1} disabled={loading} />
-                <button className="send-button" onClick={sendMessage} disabled={loading || uploading || (!message.trim() && pendingFiles.length === 0)} aria-label="Send message">{loading ? "…" : "↑"}</button>
-              </div>
-              {uploading && <p className="composer-hint">Uploading attachments securely…</p>}
-              {error && <p className="attachment-error" role="alert">{error}</p>}
-              <p className="composer-hint">Enter to send · Shift + Enter for a new line · Files are stored privately</p>
-            </div>
-          </section>}
+      <main className={page === "Browser" ? "page-main browser-page" : "page-main"}>
+        {page === "Dashboard" && <section className="dashboard">
+          <div className="dashboard-welcome"><div className="eyebrow">YOUR ALL-IN-ONE AI WORKSPACE</div><h1>What would you like to do?</h1><p>One place for conversation, research, coding, creativity and the web.</p></div>
+          <div className="dashboard-grid">{tools.map(item => <button key={item.name} className="tool-card" onClick={() => setPage(item.name)}><span className="tool-card-icon">{item.icon}</span><strong>{item.name}</strong><span>{item.desc}</span><i>Open workspace →</i></button>)}
+          {canViewAdmin && <button className="tool-card admin-card" onClick={() => setPage("Admin Dashboard")}><span className="tool-card-icon">▣</span><strong>Admin Dashboard</strong><span>Manage app administration and oversight.</span><i>Open dashboard →</i></button>}</div>
+          <div className="dashboard-note"><span>✦</span> Your tools are organized here. Choose a workspace to get started.</div>
+        </section>}
 
-          {page === "Browser" && <Browser />}
-          {page === "Wallet" && <Wallet />}
-          {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard />}
-          {page === "My Account" && <section className="content-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
-          {page === "Home" && <section className="content-panel"><h1>Welcome to DivaLiskid AI</h1><p>Your all-in-one AI workspace.</p><button onClick={() => setPage("AI Chat")}>Start a new chat</button></section>}
-          {!["AI Chat","Browser","Wallet","Admin Dashboard","My Account","Home"].includes(page) && <section className="content-panel"><h1>{page}</h1><p>Your {page.toLowerCase()} workspace is being prepared.</p></section>}
-        </main>
-      </div>
+        {page === "AI Chat" && <section className="chat-workspace">
+          <div className="chat-heading"><span className="assistant-avatar">D</span><div><h1>DivaLiskid AI</h1><p>Your intelligent assistant</p></div><button className="voice-mode-button" onClick={() => setVoiceOpen(true)}>◉ Voice mode</button></div>
+          <div className="messages">
+            {messages.length === 0 && <div className="welcome-prompt"><span className="welcome-mark">✳</span><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p><div className="suggestion-row"><button onClick={() => setMessage("Help me research this topic: ")}>⌕ Research a topic</button><button onClick={() => setMessage("Help me write some code for: ")}>⌘ Write code</button></div></div>}
+            {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p></div></div>)}
+            {loading && <div className="thinking"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking…</span></div>}<div ref={messageEndRef}/>
+          </div>
+          <div className="composer-area">
+            {pendingFiles.length > 0 && <div className="pending-files">{pendingFiles.map(file => <div className="file-chip" key={file.id}>📎 <span>{file.name}</span><button onClick={() => setPendingFiles(items => items.filter(item => item.id !== file.id))}>×</button></div>)}</div>}
+            <div className="composer">
+              <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept="*/*" onChange={addAttachments}/>
+              <button className="attach-button" type="button" title="Attach a file" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}>＋</button>
+              <textarea value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI" rows={1} disabled={loading}/>
+              <button className="mic-button" onClick={() => { setVoiceOpen(true); }} title="Voice mode">◉</button>
+              <button className="send-button" onClick={() => sendMessage()} disabled={loading || uploading || (!message.trim() && pendingFiles.length === 0)} aria-label="Send">{loading ? "…" : "↑"}</button>
+            </div>
+            {uploading && <p className="composer-hint">Uploading attachments securely…</p>}{error && <p className="attachment-error">{error}</p>}
+            <p className="composer-hint">Enter to send · Shift + Enter for a new line · Files are stored privately</p>
+          </div>
+        </section>}
+
+        {page === "Browser" && <Browser/>}
+        {page === "Wallet" && <Wallet/>}
+        {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard/>}
+        {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
+        {page === "My Files" && <section className="feature-panel"><h1>My Files</h1><p>Attach files inside AI Chat to add them to your private file storage. PDF and Office files can be stored, but their contents are not yet extracted for AI reading.</p><button onClick={() => setPage("AI Chat")}>Open chat and attach a file</button></section>}
+        {["Power Research","Coding","Creative Studio"].includes(page) && <section className="feature-panel"><div className="eyebrow">DivaLiskid workspace</div><h1>{page}</h1><p>Use the unified AI chat to work on {page.toLowerCase()}. This dedicated workspace is organized here while its specialized tools are being connected.</p><button onClick={() => { setMessage("Help me with " + page.toLowerCase() + ": "); setPage("AI Chat"); }}>Continue in AI Chat</button></section>}
+      </main>
     </div>
-  );
+
+    {voiceOpen && <div className="voice-overlay" role="dialog" aria-modal="true" aria-label="DivaLiskid voice center">
+      <button className="voice-close" onClick={() => { try { recognitionRef.current?.stop(); } catch {} setListening(false); setVoiceOpen(false); window.speechSynthesis?.cancel(); }}>×</button>
+      <div className="voice-center"><div className="eyebrow">DIVALISKID AI · VOICE CENTER</div><h2>How can I help?</h2><p>{voiceStatus}</p>
+        <button className={listening ? "voice-orb listening" : "voice-orb"} onClick={listening ? () => { recognitionRef.current?.stop(); setListening(false); } : startVoice} aria-label={listening ? "Stop listening" : "Start voice input"}><span>◉</span></button>
+        <div className="voice-actions"><button onClick={() => { window.speechSynthesis?.cancel(); setVoiceStatus("Voice playback stopped."); }}>Stop speaking</button><button onClick={() => { setVoiceOpen(false); setPage("AI Chat"); }}>Go to chat</button></div>
+        <small>Voice availability depends on your browser and microphone permission. Try “open browser” or speak a message.</small>
+      </div>
+    </div>}
+  </div>;
 }
 
 export default App;
