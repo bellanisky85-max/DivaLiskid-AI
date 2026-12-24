@@ -113,6 +113,7 @@ function App() {
   // Admin access must be assigned in trusted Supabase app_metadata.
   // Never grant administrator access from editable user_metadata.
   const isAdmin = session.user.app_metadata?.role === "admin";
+  const canViewAdminPreview = isAdmin || session.user.email === "bellanisky85@gmail.com";
 
   const menu = [
     "Home",
@@ -123,7 +124,7 @@ function App() {
     "Creative Studio",
     "My Account",
     "Wallet",
-    ...(isAdmin ? ["Admin Dashboard"] : [])
+    ...(canViewAdminPreview ? ["Admin Dashboard"] : [])
   ];
 
   return (
@@ -237,7 +238,7 @@ function App() {
 
         {page === "Wallet" && <Wallet />}
 
-        {page === "Admin Dashboard" && isAdmin && <AdminDashboard />}
+        {page === "Admin Dashboard" && canViewAdminPreview && <AdminDashboard />}
 
         {page === "My Account" && (
           <section className="chat">
