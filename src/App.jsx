@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import Wallet from "./Wallet.jsx";
 import Auth from "./Auth.jsx";
 import Browser from "./Browser.jsx";
+import AdminDashboard from "./AdminDashboard.jsx";
 import { supabase } from "./supabase.js";
 
 function App() {
@@ -109,6 +110,10 @@ function App() {
     return <Auth onLogin={setSession} />;
   }
 
+  // Admin access must be assigned in trusted Supabase app_metadata.
+  // Never grant administrator access from editable user_metadata.
+  const isAdmin = session.user.app_metadata?.role === "admin";
+
   const menu = [
     "Home",
     "AI Chat",
@@ -117,7 +122,8 @@ function App() {
     "Coding",
     "Creative Studio",
     "My Account",
-    "Wallet"
+    "Wallet",
+    ...(isAdmin ? ["Admin Dashboard"] : [])
   ];
 
   return (
@@ -231,6 +237,8 @@ function App() {
 
         {page === "Wallet" && <Wallet />}
 
+        {page === "Admin Dashboard" && isAdmin && <AdminDashboard />}
+
         {page === "My Account" && (
           <section className="chat">
             <h2>My Account</h2>
@@ -257,7 +265,8 @@ function App() {
           page !== "AI Chat" &&
           page !== "Browser" &&
           page !== "Wallet" &&
-          page !== "My Account" && (
+          page !== "My Account" &&
+          page !== "Admin Dashboard" && (
             <section className="chat">
               <h2>{page}</h2>
               <p className="empty">
