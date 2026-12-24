@@ -10,6 +10,7 @@ const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
 function App() {
   const [page, setPage] = useState("AI Chat");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [session, setSession] = useState(null);
@@ -41,7 +42,7 @@ function App() {
     setError("");
     const added = [];
     for (const file of chosen) {
-      if (file.size > MAX_FILE_SIZE) {
+      const allowedExtension = /\\.(pdf|txt|csv|jpg|jpeg|png|webp|gif|doc|docx|xls|xlsx|ppt|pptx)$/i.test(file.name);\n      if (!allowedExtension) {\n        setError(file.name + " is not a supported file. Choose a PDF, document, spreadsheet, presentation, image, TXT or CSV file.");\n        continue;\n      }\n      if (file.size > MAX_FILE_SIZE) {
         setError(file.name + " is larger than the 20 MB per-file limit.");
         continue;
       }
@@ -116,13 +117,13 @@ function App() {
         <button className="brand-button" onClick={() => setPage("AI Chat")} aria-label="DivaLiskid AI home">
           <span className="brand-mark">D</span><span>DivaLiskid AI</span>
         </button>
-        <div className="topbar-right"><span className="status">AI workspace</span><button className="mobile-menu-button" onClick={() => setPage(page === "AI Chat" ? "Home" : "AI Chat")}>☰</button></div>
+        <div className="topbar-right"><span className="status">AI workspace</span></div>
       </header>
       <div className="workspace">
-        <aside className="sidebar">
-          <button className="new-chat-button" onClick={() => { setMessages([]); setPage("AI Chat"); setPendingFiles([]); }}>＋ <span>New chat</span></button>
+        <aside className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
+          <button className="new-chat-button" onClick={() => { setMessages([]); setPage("AI Chat"); setPendingFiles([]); setSidebarOpen(false); }}>＋ <span>New chat</span></button>
           <nav className="navigation" aria-label="Main navigation">
-            {menu.map((item) => <button key={item} className={page === item ? "active" : ""} onClick={() => setPage(item)}>{item === "AI Chat" ? "◉" : item === "Browser" ? "◎" : item === "Power Research" ? "⌕" : item === "Coding" ? "⌘" : item === "Creative Studio" ? "✧" : item === "My Account" ? "◌" : item === "Wallet" ? "▤" : "▣"} <span>{item}</span></button>)}
+            {menu.map((item) => <button key={item} className={page === item ? "active" : ""} onClick={() => { setPage(item); setSidebarOpen(false); }}>{item === "AI Chat" ? "◉" : item === "Browser" ? "◎" : item === "Power Research" ? "⌕" : item === "Coding" ? "⌘" : item === "Creative Studio" ? "✧" : item === "My Account" ? "◌" : item === "Wallet" ? "▤" : "▣"} <span>{item}</span></button>)}
           </nav>
           <div className="sidebar-bottom"><span>{session.user.email}</span><button onClick={signOut}>Sign out</button></div>
         </aside>
@@ -142,8 +143,8 @@ function App() {
             <div className="composer-area">
               {pendingFiles.length > 0 && <div className="pending-files">{pendingFiles.map((file) => <div className="file-chip" key={file.id}><span>📎</span><span className="file-chip-name">{file.name}</span><button aria-label={"Remove " + file.name} onClick={() => setPendingFiles((items) => items.filter((item) => item.id !== file.id))}>×</button></div>)}</div>}
               <div className="composer">
-                <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept=".pdf,.txt,.csv,.jpg,.jpeg,.png,.webp,.gif,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={addAttachments} />
-                <button className="attach-button" type="button" title="Attach files" aria-label="Attach files" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}>＋</button>
+                <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept="*/*" onChange={addAttachments} />
+                <button className="attach-button" type="button" title="Attach files (PDF, documents, images and more)" aria-label="Attach files" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}>＋</button>
                 <textarea value={message} onChange={(e) => setMessage(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI" rows={1} disabled={loading} />
                 <button className="send-button" onClick={sendMessage} disabled={loading || uploading || (!message.trim() && pendingFiles.length === 0)} aria-label="Send message">{loading ? "…" : "↑"}</button>
               </div>
