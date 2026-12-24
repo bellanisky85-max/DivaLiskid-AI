@@ -111,7 +111,7 @@ function App() {
       const destinations = { dashboard: "Dashboard", home: "Dashboard", chat: "AI Chat", browser: "Browser", research: "Power Research", coding: "Coding", "creative studio": "Creative Studio", wallet: "Wallet", files: "My Files", account: "My Account" };
       const match = Object.keys(destinations).find(key => command === "open " + key || command === "go to " + key);
       if (match) { setPage(destinations[match]); setVoiceStatus("Opening " + destinations[match]); }
-      else { setMessage(spoken); setVoiceStatus("Ready to send: " + spoken); }
+      else { setMessage(spoken); setVoiceStatus("Sending your message…"); sendMessage(spoken); }
     };
     recognitionRef.current = recognition; recognition.start();
   }
