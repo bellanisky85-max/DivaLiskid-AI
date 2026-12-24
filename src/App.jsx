@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from "react";
 import Wallet from "./Wallet.jsx";
 import Auth from "./Auth.jsx";
@@ -46,25 +45,38 @@ function App() {
     setLoading(true);
 
     try {
-      const response = await fetch(
-        "/.netlify/functions/chat",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${session.access_token}`
-          },
-          body: JSON.stringify({
-            messages: nextMessages
-          })
-        }
-      );
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({
+          messages: nextMessages
+        })
+      });
 
-      const result = await response.json();
+      const responseText = await response.text();
+
+      let result;
+
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        throw new Error(
+          "The AI server returned an invalid response. Please try again."
+        );
+      }
 
       if (!response.ok) {
         throw new Error(
           result.error || "The AI service is unavailable."
+        );
+      }
+
+      if (!result.reply) {
+        throw new Error(
+          "The AI server did not return a reply. Please try again."
         );
       }
 
@@ -209,7 +221,7 @@ function App() {
 
             <small>
               Your AI assistant is connected through a secure
-              server function.
+              Cloudflare server.
             </small>
           </section>
         )}
