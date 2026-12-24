@@ -187,7 +187,7 @@ function App() {
               )}
 
               {messages.map((item, index) => (
-                <div className="message" key={index}>
+                <div className={`message ${item.role === "user" ? "user-message" : "assistant-message"}`} key={index}>
                   <strong>
                     {item.role === "user"
                       ? "You"
