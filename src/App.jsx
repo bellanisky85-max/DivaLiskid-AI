@@ -37,7 +37,7 @@ function App() {
   const recognitionRef = useRef(null);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) { setAuthChecking(false); return; }
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthChecking(false); }).catch(() => setAuthChecking(false));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => { setSession(next); setAuthChecking(false); });
     return () => subscription.unsubscribe();
