@@ -263,3 +263,20 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
 .sidebar-back span:first-child{font-size:20px;line-height:1;font-weight:900}
 .sidebar-back:hover,.sidebar-back:focus-visible{background:#ededed;outline:2px solid #777;outline-offset:2px}
 .home-button{display:none!important}
+
+
+/* Branded top header and expandable chat composer */
+.topbar-brand{display:flex;align-items:center;gap:10px;color:#151515;font-size:15px;font-weight:750;letter-spacing:-.25px}
+.topbar-brand .brand-mark{width:32px;height:32px;border-radius:11px;background:linear-gradient(135deg,#7652df,#a78bfa);box-shadow:0 3px 10px #7652df35}
+.chat-heading{display:none}
+.composer textarea{height:24px;min-height:24px;max-height:180px;resize:none;overflow-y:auto}
+.voice-chat-button{width:35px;height:35px;flex:0 0 35px;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:#eee8ff;color:#7448d5;font-size:22px;font-weight:800}
+.voice-chat-button:hover{background:#ded0ff}
+.voice-overlay{background:radial-gradient(ellipse at center,#eee7ff 0%,#faf8ff 48%,#fff 78%);color:#211638}
+.voice-center .eyebrow{color:#7045d0}
+.voice-orb{background:radial-gradient(circle at 32% 24%,#e0d4ff 0%,#a47bf5 30%,#7447dc 65%,#5127ad 100%);box-shadow:0 0 0 12px #8d63ed18,0 0 70px #8053e65c, inset 0 2px 8px #ffffff70}
+.voice-orb.listening{box-shadow:0 0 0 18px #8d63ed22,0 0 95px #8053e688,inset 0 2px 8px #ffffff70}
+.voice-actions button{border-color:#d8cafa;background:#fff;color:#4b2b91}
+.voice-chat-overlay{background:radial-gradient(ellipse at center,#e9ddff 0%,#f7f2ff 48%,#fff 78%)}
+.voice-chat-overlay .voice-orb{width:132px;height:132px}
+@media(max-width:760px){.topbar-brand{font-size:14px}.topbar-brand .brand-mark{width:30px;height:30px}}
