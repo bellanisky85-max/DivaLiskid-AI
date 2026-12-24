@@ -3,18 +3,31 @@ import Wallet from "./Wallet.jsx";
 import Auth from "./Auth.jsx";
 import Browser from "./Browser.jsx";
 import AdminDashboard from "./AdminDashboard.jsx";
+import FeatureHub from "./FeatureHub.jsx";
 import { supabase } from "./supabase.js";
 
 const BUCKET = "user-attachments";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const tools = [
-  { name: "AI Chat", icon: "✳", desc: "Chat with your intelligent assistant", group: "AI workspace" },
-  { name: "Power Research", icon: "⌕", desc: "Explore topics and organize findings", group: "AI workspace" },
-  { name: "Coding", icon: "⌘", desc: "Write, explain and debug code", group: "AI workspace" },
-  { name: "Creative Studio", icon: "✧", desc: "Create and develop ideas", group: "Create" },
-  { name: "Browser", icon: "◎", desc: "Browse the web in a full-screen workspace", group: "Explore" },
-  { name: "Wallet", icon: "◈", desc: "Manage your account wallet", group: "Account" },
-  { name: "My Account", icon: "◉", desc: "Profile and account settings", group: "Account" }
+  { name: "AI Chat", icon: "✳", group: "WORKSPACE" },
+  { name: "Power Research", icon: "⌕", group: "WORKSPACE" },
+  { name: "Coding", icon: "⌘", group: "WORKSPACE" },
+  { name: "Creative Studio", icon: "✧", group: "CREATE" },
+  { name: "AI Video Studio", icon: "▶", group: "CREATE" },
+  { name: "AI Image Studio", icon: "▧", group: "CREATE" },
+  { name: "Audio Studio", icon: "♫", group: "CREATE" },
+  { name: "Browser", icon: "◎", group: "EXPLORE" },
+  { name: "Feature Center", icon: "▦", group: "EXPLORE" },
+  { name: "Phone Verification", icon: "▣", group: "PHONE & SAFETY" },
+  { name: "Phone Assistant", icon: "⌁", group: "PHONE & SAFETY" },
+  { name: "Scam Protection", icon: "◇", group: "PHONE & SAFETY" },
+  { name: "Documents", icon: "▤", group: "TOOLS" },
+  { name: "AI Memory", icon: "◉", group: "TOOLS" },
+  { name: "Marketplace", icon: "⌂", group: "BUSINESS" },
+  { name: "Finance & Wallet", icon: "◈", group: "BUSINESS" },
+  { name: "Publishing", icon: "⇧", group: "BUSINESS" },
+  { name: "Wallet", icon: "◈", group: "ACCOUNT" },
+  { name: "My Account", icon: "●", group: "ACCOUNT" }
 ];
 
 function App() {
@@ -135,19 +148,11 @@ function App() {
     <aside className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
       <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Back" title="Back"><span aria-hidden="true">←</span><span>Back</span></button></div>
       <button className="new-chat" onClick={() => { setMessages([]); setPage("AI Chat"); setPendingFiles([]); setSidebarOpen(false); }}>＋ <span>New chat</span></button>
-      <div className="nav-label">WORKSPACE</div>
-      <nav className="side-nav">
-        {tools.slice(0,4).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}
-      </nav>
-      <div className="nav-label">EXPLORE</div>
-      <nav className="side-nav">
-        {tools.slice(4,5).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}
-      </nav>
-      <div className="nav-label">ACCOUNT</div>
-      <nav className="side-nav">
-        {tools.slice(5).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}
-        {canViewAdmin && <button className={page === "Admin Dashboard" ? "selected" : ""} onClick={() => { setPage("Admin Dashboard"); setSidebarOpen(false); }}><span className="nav-icon">▣</span>Admin Dashboard</button>}
-      </nav>
+      {[...new Set(tools.map(item => item.group))].map(group => <React.Fragment key={group}>
+        <div className="nav-label">{group}</div>
+        <nav className="side-nav">{tools.filter(item => item.group === group).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}</nav>
+      </React.Fragment>)}
+      {canViewAdmin && <><div className="nav-label">ADMINISTRATION</div><nav className="side-nav"><button className={page === "Admin Dashboard" ? "selected" : ""} onClick={() => { setPage("Admin Dashboard"); setSidebarOpen(false); }}><span className="nav-icon">▣</span>Admin Dashboard</button></nav></>}
       <div className="sidebar-user"><span className="user-dot">{(session.user.email || "U")[0].toUpperCase()}</span><span className="user-email">{session.user.email}</span><button onClick={signOut} title="Sign out">↪</button></div>
     </aside>
 
@@ -183,8 +188,8 @@ function App() {
         {page === "Browser" && <Browser/>}
         {page === "Wallet" && <Wallet/>}
         {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard/>}
-        {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
-        {["Power Research","Coding","Creative Studio"].includes(page) && <section className="feature-panel"><div className="eyebrow">DivaLiskid workspace</div><h1>{page}</h1><p>Use the unified AI chat to work on {page.toLowerCase()}. This dedicated workspace is organized here while its specialized tools are being connected.</p><button onClick={() => { setMessage("Help me with " + page.toLowerCase() + ": "); setPage("AI Chat"); }}>Continue in AI Chat</button></section>}
+        {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Phone Verification")}>Verify phone number</button><button className="secondary-feature-button" onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
+        {page !== "AI Chat" && page !== "Dashboard" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }}/>} 
       </main>
     </div>
 
