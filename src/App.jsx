@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import Wallet from "./Wallet.jsx";
 import Auth from "./Auth.jsx";
+import Browser from "./Browser.jsx";
 import { supabase } from "./supabase.js";
 
 function App() {
@@ -57,7 +58,6 @@ function App() {
       });
 
       const responseText = await response.text();
-
       let result;
 
       try {
@@ -112,6 +112,7 @@ function App() {
   const menu = [
     "Home",
     "AI Chat",
+    "Browser",
     "Power Research",
     "Coding",
     "Creative Studio",
@@ -146,7 +147,7 @@ function App() {
               <h1>Welcome to DivaLiskid AI</h1>
               <p>
                 One intelligent workspace for chatting,
-                researching, writing and building.
+                browsing, researching, writing and building.
               </p>
             </section>
 
@@ -226,6 +227,8 @@ function App() {
           </section>
         )}
 
+        {page === "Browser" && <Browser />}
+
         {page === "Wallet" && <Wallet />}
 
         {page === "My Account" && (
@@ -252,6 +255,7 @@ function App() {
 
         {page !== "Home" &&
           page !== "AI Chat" &&
+          page !== "Browser" &&
           page !== "Wallet" &&
           page !== "My Account" && (
             <section className="chat">
