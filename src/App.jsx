@@ -149,7 +149,7 @@ function App() {
     <div className="app-content">
       <header className="app-topbar">
         <button className="mobile-menu" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle menu">☰</button>
-        {page !== "Dashboard" && <button className="back-dashboard" onClick={() => { setPage("Dashboard"); setSidebarOpen(false); }} aria-label="Back to dashboard">← <span>Dashboard</span></button>}<div className="topbar-title">{page === "Dashboard" ? "Your AI workspace" : page}</div>
+        <div className="topbar-title">{page === "Dashboard" ? "Your AI workspace" : page}</div>
       </header>
 
       <main className={page === "Browser" ? "page-main browser-page" : "page-main"}>
