@@ -315,3 +315,66 @@ footer {
     padding: 12px 14px;
   }
 }
+
+
+/* Private attachment library */
+.attachment-library { margin-top: 8px; }
+.attachment-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  margin: 18px 0;
+  border: 1px dashed #bdbdbd;
+  border-radius: 14px;
+  background: #fafafa;
+}
+.attachment-upload label {
+  display: inline-flex;
+  width: fit-content;
+  padding: 11px 16px;
+  border-radius: 10px;
+  background: #171717;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.attachment-upload input { max-width: 100%; }
+.attachment-upload small, .attachment-info small, .attachment-footnote {
+  color: #737373;
+  line-height: 1.6;
+}
+.attachment-list { margin-top: 20px; }
+.attachment-list-heading, .attachment-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.attachment-list-heading { margin-bottom: 12px; }
+.attachment-row {
+  padding: 12px 0;
+  border-bottom: 1px solid #ededed;
+}
+.attachment-info {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.attachment-row button, .attachment-list-heading button {
+  padding: 8px 11px;
+  border: 1px solid #dedede;
+  border-radius: 9px;
+  background: #fff;
+  color: #171717;
+}
+.attachment-notice { color: #187344; margin-top: 12px; }
+.attachment-error { color: #b42318; margin-top: 12px; overflow-wrap: anywhere; }
+.attachment-footnote { margin-top: 20px; font-size: 12px; }
+@media (max-width: 600px) {
+  .attachment-row { flex-wrap: wrap; }
+  .attachment-info { flex-basis: 100%; }
+}
