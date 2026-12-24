@@ -19,79 +19,110 @@ export default {
 
       const auth = request.headers.get("Authorization") || "";
       const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-      if (!token) {
-        return Response.json({ error: "Please sign in first." }, { status: 401 });
-      }
+      if (!token) return Response.json({ error: "Please sign in first." }, { status: 401 });
 
       try {
         const userCheck = await fetch(`${supabaseUrl}/auth/v1/user`, {
-          headers: {
-            apikey: supabaseKey,
-            Authorization: `Bearer ${token}`
-          }
+          headers: { apikey: supabaseKey, Authorization: `Bearer ${token}` }
         });
+        if (!userCheck.ok) return Response.json({ error: "Please sign in again." }, { status: 401 });
 
-        if (!userCheck.ok) {
-          return Response.json({ error: "Please sign in again." }, { status: 401 });
+        const rawBody = await request.text();
+        if (rawBody.length > 1_000_000) {
+          return Response.json({ error: "This conversation request is too large. Start a new chat or shorten very long messages." }, { status: 413 });
         }
 
-        const body = await request.json();
+        const body = JSON.parse(rawBody);
         const messages = body.messages;
-        if (!Array.isArray(messages) || messages.length === 0 || messages.length > 20) {
-          return Response.json({ error: "Invalid messages." }, { status: 400 });
+        if (!Array.isArray(messages) || messages.length === 0) {
+          return Response.json({ error: "Please send a message." }, { status: 400 });
         }
 
-        const safeMessages = messages.map(message => ({
-          role: message.role === "assistant" ? "assistant" : "user",
-          content: String(message.content || "").slice(0, 8000)
-        }));
+        let totalCharacters = 0;
+        const safeMessages = [];
+        for (const message of messages) {
+          const content = String(message?.content || "");
+          if (!content.trim()) continue;
+          if (content.length > 12000) {
+            return Response.json({ error: "A single message is too long. Please split it into smaller messages." }, { status: 413 });
+          }
+          totalCharacters += content.length;
+          if (totalCharacters > 120000) {
+            return Response.json({ error: "This conversation has reached the current AI context capacity. Start a new chat to continue; your chat history can remain available separately." }, { status: 413 });
+          }
+          safeMessages.push({
+            role: message.role === "assistant" ? "assistant" : "user",
+            content
+          });
+        }
+
+        if (!safeMessages.length) return Response.json({ error: "Please send a message." }, { status: 400 });
 
         const systemMessage = {
           role: "system",
           content: `You are DivaLiskid AI: one unified, highly capable assistant.
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
 The user should never need to select an AI model. Do not claim to be ChatGPT or another provider. You may explain that DivaLiskid AI can use different authorised AI engines behind one interface.
-Be accurate, useful, direct, and honest. Never claim to have performed actions you have not performed. Respect privacy, consent, and device permissions. Never request passwords, banking credentials, or private device information.
+Be accurate, useful, direct, and honest. Never claim to have performed actions you have not performed. Respect privacy, consent, and device permissions. Never request passwords, banking credentials or private device information.
 Your name is DivaLiskid AI.`
         };
 
-        // Use the official OpenAI API only when the owner has configured BOTH
-        // OPENAI_API_KEY and OPENAI_MODEL as server-side Worker secrets/variables.
-        // Otherwise keep the existing no-model-charge OpenRouter free router.
-        const useOpenAI = Boolean(openAIKey && openAIModel);
-        const endpoint = useOpenAI
-          ? "https://api.openai.com/v1/chat/completions"
-          : "https://openrouter.ai/api/v1/chat/completions";
-        const apiKey = useOpenAI ? openAIKey : openRouterKey;
-        const model = useOpenAI ? openAIModel : "openrouter/free";
+        const messagesForAI = [systemMessage, ...safeMessages];
+        let aiResponse;
+        let selectedEngine = "DivaLiskid free AI router";
+        let selectedModel = "openrouter/free";
 
-        const aiResponse = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-            ...(useOpenAI ? {} : { "X-Title": "DivaLiskid AI" })
-          },
-          body: JSON.stringify({
-            model,
-            messages: [systemMessage, ...safeMessages],
-            max_tokens: 1600
-          })
-        });
+        // Try the configured OpenAI model first. If it is unavailable, over budget,
+        // or rate-limited, automatically fall back to the free OpenRouter router.
+        if (openAIKey && openAIModel) {
+          aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${openAIKey}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              model: openAIModel,
+              messages: messagesForAI,
+              max_tokens: 1600
+            })
+          });
+          if (aiResponse.ok) {
+            selectedEngine = "OpenAI API";
+            selectedModel = openAIModel;
+          }
+        }
 
-        const result = await aiResponse.json();
-        if (!aiResponse.ok) {
+        if ((!aiResponse || !aiResponse.ok) && openRouterKey) {
+          aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${openRouterKey}`,
+              "Content-Type": "application/json",
+              "X-Title": "DivaLiskid AI"
+            },
+            body: JSON.stringify({
+              model: "openrouter/free",
+              messages: messagesForAI,
+              max_tokens: 1600
+            })
+          });
+          selectedEngine = "DivaLiskid free AI router";
+          selectedModel = "openrouter/free";
+        }
+
+        if (!aiResponse || !aiResponse.ok) {
           return Response.json({
-            error: useOpenAI
-              ? "The configured OpenAI service is temporarily unavailable. Check the OpenAI API key, model name, and API billing."
-              : "The free AI service is temporarily unavailable. Please try again shortly."
+            error: "DivaLiskid AI could not reach an available AI provider. Please try again later."
           }, { status: 502 });
         }
 
+        const result = await aiResponse.json();
         return Response.json({
           reply: result.choices?.[0]?.message?.content || "No response received.",
-          engine: useOpenAI ? "OpenAI API" : "DivaLiskid free AI router",
-          model: result.model || model
+          engine: selectedEngine,
+          model: result.model || selectedModel,
+          fallbackUsed: selectedEngine !== "OpenAI API" && Boolean(openAIKey && openAIModel)
         });
       } catch {
         return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
