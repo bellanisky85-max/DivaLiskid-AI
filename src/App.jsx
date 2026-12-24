@@ -18,7 +18,7 @@ const tools = [
 ];
 
 function App() {
-  const [page, setPage] = useState("Dashboard");
+  const [page, setPage] = useState("AI Chat");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
@@ -108,7 +108,7 @@ function App() {
     recognition.onresult = event => {
       const spoken = event.results[0][0].transcript.trim();
       const command = spoken.toLowerCase();
-      const destinations = { dashboard: "Dashboard", home: "Dashboard", chat: "AI Chat", browser: "Browser", research: "Power Research", coding: "Coding", "creative studio": "Creative Studio", wallet: "Wallet", account: "My Account" };
+      const destinations = { dashboard: "AI Chat", home: "AI Chat", chat: "AI Chat", browser: "Browser", research: "Power Research", coding: "Coding", "creative studio": "Creative Studio", wallet: "Wallet", account: "My Account" };
       const match = Object.keys(destinations).find(key => command === "open " + key || command === "go to " + key);
       if (match) { setPage(destinations[match]); setVoiceStatus("Opening " + destinations[match]); }
       else { setMessage(spoken); setVoiceStatus("Sending your message…"); sendMessage(spoken); }
@@ -118,7 +118,7 @@ function App() {
 
   async function signOut() {
     if (supabase) await supabase.auth.signOut();
-    setMessages([]); setPage("Dashboard");
+    setMessages([]); setPage("AI Chat");
   }
 
   if (authChecking) return <div className="auth-loading"><span className="brand-mark">D</span><strong>DivaLiskid AI</strong><span>Loading your workspace…</span></div>;
@@ -128,7 +128,7 @@ function App() {
 
   return <div className="app-shell">
     <aside className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
-      <button className="brand" onClick={() => setPage("Dashboard")}><span className="brand-mark">D</span><span>DivaLiskid AI</span></button>
+      <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Back to AI home" title="Back to AI home"><span aria-hidden="true">←</span><span>Back to AI</span></button></div>
       <button className="new-chat" onClick={() => { setMessages([]); setPage("AI Chat"); setPendingFiles([]); setSidebarOpen(false); }}>＋ <span>New chat</span></button>
       <div className="nav-label">WORKSPACE</div>
       <nav className="side-nav">
@@ -149,19 +149,13 @@ function App() {
     <div className="app-content">
       <header className="app-topbar">
         <button className="mobile-menu" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle menu">☰</button>
-        {page !== "Dashboard" && <button className="home-button" onClick={() => { setPage("Dashboard"); setSidebarOpen(false); }} aria-label="Back to dashboard" title="Back to dashboard"><span aria-hidden="true">←</span><span>Back to Home</span></button>}
-        <div className="topbar-title">{page === "Dashboard" ? "Your AI workspace" : page}</div>
+        <div className="topbar-title">DivaLiskid AI</div>
       </header>
 
       <main className={page === "Browser" ? "page-main browser-page" : "page-main"}>
-        {page === "Dashboard" && <section className="dashboard">
-          <div className="dashboard-welcome"><div className="eyebrow">YOUR ALL-IN-ONE AI WORKSPACE</div><h1>What would you like to do?</h1><p>One place for conversation, research, coding, creativity and the web.</p></div>
-          <div className="dashboard-grid">{tools.map(item => <button key={item.name} className="tool-card" onClick={() => setPage(item.name)}><span className="tool-card-icon">{item.icon}</span><strong>{item.name}</strong><span>{item.desc}</span><i>Open workspace →</i></button>)}
-          {canViewAdmin && <button className="tool-card admin-card" onClick={() => setPage("Admin Dashboard")}><span className="tool-card-icon">▣</span><strong>Admin Dashboard</strong><span>Manage app administration and oversight.</span><i>Open dashboard →</i></button>}</div>
-          <div className="dashboard-note"><span>✦</span> Your tools are organized here. Choose a workspace to get started.</div>
-        </section>}
 
-        {page === "AI Chat" && <section className="chat-workspace">
+
+        {(page === "AI Chat" || page === "Dashboard") && <section className="chat-workspace">
           <div className="chat-heading"><span className="assistant-avatar">D</span><div><h1>DivaLiskid AI</h1><p>Your intelligent assistant</p></div></div>
           <div className="messages">
             {messages.length === 0 && <div className="welcome-prompt"><span className="welcome-mark">✳</span><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p><div className="suggestion-row"><button onClick={() => setMessage("Help me research this topic: ")}>⌕ Research a topic</button><button onClick={() => setMessage("Help me write some code for: ")}>⌘ Write code</button></div></div>}
