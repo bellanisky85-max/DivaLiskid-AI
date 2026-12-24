@@ -4,6 +4,11 @@ import Auth from "./Auth.jsx";
 import Browser from "./Browser.jsx";
 import AdminDashboard from "./AdminDashboard.jsx";
 import FeatureHub from "./FeatureHub.jsx";
+import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
+import mammoth from "mammoth/mammoth.browser";
+import * as XLSX from "xlsx";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
 import { supabase } from "./supabase.js";
 
 const BUCKET = "user-attachments";
@@ -67,6 +72,34 @@ function App() {
     if (typeof window !== "undefined") window.speechSynthesis?.cancel();
   }, []);
 
+  async function extractAttachmentText(file) {
+    const extension = file.name.split(".").pop().toLowerCase();
+    if (extension === "txt" || extension === "csv") return file.size <= 1000000 ? file.text() : "";
+    if (extension === "pdf") {
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+      const pageTexts = [];
+      for (let pageNumber = 1; pageNumber <= Math.min(pdf.numPages, 30); pageNumber++) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        pageTexts.push(content.items.map(item => item.str || "").join(" "));
+        if (pageTexts.join("\n").length >= 6500) break;
+      }
+      return pageTexts.join("\n").slice(0, 6500);
+    }
+    if (extension === "docx") {
+      const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      return (result.value || "").slice(0, 6500);
+    }
+    if (extension === "xlsx") {
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      return workbook.SheetNames.slice(0, 8).map(sheetName => {
+        const sheet = workbook.Sheets[sheetName];
+        return "[Sheet: " + sheetName + "]\n" + XLSX.utils.sheet_to_csv(sheet);
+      }).join("\n\n").slice(0, 6500);
+    }
+    return "";
+  }
+
   async function addAttachments(event) {
     const chosen = Array.from(event.target.files || []);
     event.target.value = "";
@@ -83,7 +116,8 @@ function App() {
       const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
       if (uploadError) { setError(uploadError.message); continue; }
       let textContent = "";
-      if ((file.type === "text/plain" || file.type === "text/csv" || /\.(txt|csv)$/i.test(file.name)) && file.size <= 100000) textContent = await file.text();
+      try { textContent = await extractAttachmentText(file); }
+      catch { setError("Saved " + file.name + ", but its text could not be extracted."); }
       added.push({ id: path, name: file.name, size: file.size, type: file.type, textContent });
     }
     setPendingFiles(current => [...current, ...added]); setUploading(false);
@@ -93,8 +127,8 @@ function App() {
     const text = (override ?? message).trim();
     if ((!text && pendingFiles.length === 0) || loading || !session) return;
     const context = pendingFiles.map(file => file.textContent
-      ? "\n\n[Text from attached file: " + file.name + "]\n" + file.textContent
-      : "\n\n[Attached file saved privately: " + file.name + ". Its contents are not yet readable by the AI.]").join("");
+      ? "\n\n[Extracted text from attached file: " + file.name + "]\n" + file.textContent
+      : "\n\n[Attached file saved privately: " + file.name + ". This file type is stored but its contents are not readable by the AI yet.]").join("").slice(0, 6000);
     const next = [...messages, { role: "user", content: (text || "Please see my attached file(s).") + context }];
     setMessages(next); setMessage(""); setPendingFiles([]); setError(""); setLoading(true);
     try {
