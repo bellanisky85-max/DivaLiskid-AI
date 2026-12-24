@@ -24,6 +24,7 @@ function App() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [session, setSession] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [pendingFiles, setPendingFiles] = useState([]);
@@ -37,8 +38,8 @@ function App() {
 
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthChecking(false); }).catch(() => setAuthChecking(false));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => { setSession(next); setAuthChecking(false); });
     return () => subscription.unsubscribe();
   }, []);
 
@@ -121,6 +122,7 @@ function App() {
     setMessages([]); setPage("Dashboard");
   }
 
+  if (authChecking) return <div className="auth-loading"><span className="brand-mark">D</span><strong>DivaLiskid AI</strong><span>Loading your workspace…</span></div>;
   if (!session) return <Auth onLogin={setSession} />;
   const isAdmin = session.user.app_metadata?.role === "admin";
   const canViewAdmin = isAdmin || session.user.email === "bellanisky@gmail.com";
@@ -149,7 +151,6 @@ function App() {
       <header className="app-topbar">
         <button className="mobile-menu" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle menu">☰</button>
         <div className="topbar-title">{page === "Dashboard" ? "Your AI workspace" : page}</div>
-        <button className="voice-top-button" onClick={() => setVoiceOpen(true)}>◉ <span>Voice</span></button>
       </header>
 
       <main className={page === "Browser" ? "page-main browser-page" : "page-main"}>
@@ -161,7 +162,7 @@ function App() {
         </section>}
 
         {page === "AI Chat" && <section className="chat-workspace">
-          <div className="chat-heading"><span className="assistant-avatar">D</span><div><h1>DivaLiskid AI</h1><p>Your intelligent assistant</p></div><button className="voice-mode-button" onClick={() => setVoiceOpen(true)}>◉ Voice mode</button></div>
+          <div className="chat-heading"><span className="assistant-avatar">D</span><div><h1>DivaLiskid AI</h1><p>Your intelligent assistant</p></div></div>
           <div className="messages">
             {messages.length === 0 && <div className="welcome-prompt"><span className="welcome-mark">✳</span><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p><div className="suggestion-row"><button onClick={() => setMessage("Help me research this topic: ")}>⌕ Research a topic</button><button onClick={() => setMessage("Help me write some code for: ")}>⌘ Write code</button></div></div>}
             {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p></div></div>)}
