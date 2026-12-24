@@ -139,3 +139,49 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 
 .auth-loading{height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;background:#212121;color:#ececf1;font-size:14px}.auth-loading>span:last-child{color:#a3a3a3;font-size:12px}
 .auth-screen{min-height:100dvh;width:100%;display:grid;place-items:center;padding:28px 18px;background:#212121;color:#ececf1}.auth-card{width:min(100%,480px);padding:38px;border:1px solid #414141;border-radius:20px;background:#292929;box-shadow:0 18px 60px #0004}.auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:30px;font-size:21px;font-weight:750;letter-spacing:-.5px}.auth-brand-mark{width:43px;height:43px;display:grid;place-items:center;border-radius:13px;background:#10a37f;color:white;font-size:22px;font-weight:800}.auth-card h1{margin:0 0 9px;font-size:29px;letter-spacing:-.8px}.auth-subtitle{margin:0 0 26px;color:#aaa;font-size:14px;line-height:1.6}.auth-form{display:flex;flex-direction:column;gap:13px}.auth-form input{width:100%;height:52px;padding:0 15px;border:1px solid #555;border-radius:11px;outline:none;background:#202020;color:#f4f4f4;font-size:14px}.auth-form input:focus{border-color:#10a37f;box-shadow:0 0 0 3px #10a37f22}.auth-submit{height:51px;margin-top:5px;border:0;border-radius:11px;background:#10a37f;color:white;font-size:14px;font-weight:700}.auth-submit:hover{background:#0e906f}.auth-notice{margin:15px 0 0;color:#c8c8c8;font-size:12px;line-height:1.6}.auth-switch{width:100%;margin-top:23px;padding:13px 8px;border:1px solid #484848;border-radius:11px;background:#303030;color:#e6e6e6;font-size:13px}.auth-switch:hover{background:#383838}.auth-footer{margin-top:22px;text-align:center;color:#858585;font-size:11px;line-height:1.6}@media(max-width:520px){.auth-card{padding:29px 22px;border-radius:17px}.auth-card h1{font-size:26px}.auth-brand{margin-bottom:25px}}
+
+
+/* White and deep-black app theme; layout retained */
+:root{color:#111;background:#fff}
+body,.app-shell,.app-content,.app-topbar,.page-main,.dashboard,.chat-workspace,.messages,.composer-area{background:#fff!important;color:#111!important}
+.sidebar{background:#f7f7f7!important;color:#111!important;border-right:1px solid #e5e5e5!important}
+.brand,.topbar-title,.dashboard-welcome h1,.chat-heading h1,.welcome-prompt h2,.message-body strong,.feature-panel h1{color:#080808!important}
+.new-chat{background:#fff!important;color:#111!important;border-color:#d8d8d8!important}
+.new-chat:hover,.side-nav button:hover{background:#ededed!important}
+.side-nav button{color:#171717!important}
+.side-nav button.selected{background:#e9e9e9!important;color:#050505!important}
+.nav-label,.dashboard-welcome p,.feature-panel p,.chat-heading p,.welcome-prompt p{color:#555!important}
+.app-topbar{border-bottom:1px solid #e5e5e5!important}
+.tool-card,.feature-panel{background:#fff!important;color:#111!important;border:1px solid #e2e2e2!important;box-shadow:0 2px 10px #00000008}
+.tool-card strong,.tool-card span,.tool-card i{color:#111!important}
+.dashboard-note{color:#333!important}
+.composer{background:#fff!important;border:1px solid #cfcfcf!important;box-shadow:0 2px 12px #0000000a}
+.composer textarea{color:#080808!important}
+.composer textarea::placeholder{color:#666!important}
+.attach-button,.mic-button{background:#f0f0f0!important;color:#111!important;border:1px solid #dedede!important}
+.attach-button{width:auto!important;min-width:78px!important;padding:0 11px!important;gap:5px!important;border-radius:20px!important;font-size:12px!important}
+.attach-symbol{font-size:20px;line-height:1}
+.attach-label{font-size:11px;font-weight:650}
+.send-button{background:#111!important;color:#fff!important}
+.file-chip{background:#f5f5f5!important;color:#111!important;border-color:#ddd!important}
+.file-chip button{color:#333!important}
+.composer-hint{color:#666!important}
+.back-dashboard{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;padding:7px 10px;border:1px solid #ddd;border-radius:9px;background:#fff;color:#111;font-size:12px;font-weight:600}
+.back-dashboard:hover{background:#f1f1f1}
+.voice-overlay{background:#fff!important;color:#111!important}
+.voice-center h2{color:#080808!important}
+.voice-center p,.voice-center small{color:#555!important}
+.voice-close,.voice-actions button{background:#f5f5f5!important;color:#111!important;border-color:#ddd!important}
+.auth-loading,.auth-screen{background:#fff!important;color:#111!important}
+.auth-card{background:#fff!important;color:#111!important;border:1px solid #e1e1e1!important;box-shadow:0 18px 60px #00000012!important}
+.auth-card h1{color:#080808!important}.auth-subtitle,.auth-footer{color:#555!important}
+.auth-form input{background:#fff!important;color:#111!important;border-color:#ccc!important}
+.auth-switch{background:#f5f5f5!important;color:#111!important;border-color:#ddd!important}
+.browser-workspace{background:#fff!important;color:#111!important}
+.browser-toolbar,.browser-footer{background:#f7f7f7!important;border-color:#e3e3e3!important}
+.browser-home{background:#fff!important;color:#111!important}.browser-home p{color:#555!important}
+.browser-address{background:#fff!important;border-color:#ccc!important}.browser-address input{color:#111!important}
+.browser-actions button,.browser-tab,.browser-add-tab{background:#fff!important;color:#111!important;border-color:#ddd!important}
+.browser-tab button:first-child,.browser-footer button,.browser-footer span{color:#222!important}
+.browser-footer strong{color:#111!important}
+@media(max-width:760px){.back-dashboard{padding:6px 8px}.topbar-title{font-size:12px}}
