@@ -29,6 +29,9 @@ function App() {
   const [pendingFiles, setPendingFiles] = useState([]);
   const [error, setError] = useState("");
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voiceChatOpen, setVoiceChatOpen] = useState(false);
+  const [voiceChatActive, setVoiceChatActive] = useState(false);
+  const messageInputRef = useRef(null);
   const [listening, setListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("Tap the microphone and speak");
   const fileInputRef = useRef(null);
@@ -88,9 +91,11 @@ function App() {
       if (!response.ok) throw new Error(result.error || "The AI service is unavailable.");
       if (!result.reply) throw new Error("The AI server did not return a reply.");
       setMessages([...next, { role: "assistant", content: result.reply }]);
-      if (voiceOpen && window.speechSynthesis) {
+      if ((voiceOpen || voiceChatOpen) && window.speechSynthesis) {
         const utterance = new SpeechSynthesisUtterance(result.reply);
-        utterance.rate = 1; window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance);
+        utterance.rate = 1; window.speechSynthesis.cancel();
+        if (voiceChatOpen) utterance.onend = () => { if (voiceChatActive) startVoice(); };
+        window.speechSynthesis.speak(utterance);
       }
     } catch (err) { setError(err.message || "Unable to connect. Please try again."); }
     finally { setLoading(false); }
@@ -111,7 +116,7 @@ function App() {
       const destinations = { dashboard: "AI Chat", home: "AI Chat", chat: "AI Chat", browser: "Browser", research: "Power Research", coding: "Coding", "creative studio": "Creative Studio", wallet: "Wallet", account: "My Account" };
       const match = Object.keys(destinations).find(key => command === "open " + key || command === "go to " + key);
       if (match) { setPage(destinations[match]); setVoiceStatus("Opening " + destinations[match]); }
-      else { setMessage(spoken); setVoiceStatus("Sending your message…"); sendMessage(spoken); }
+      else { setMessage(spoken); setVoiceStatus(voiceChatOpen ? "Thinking…" : "Sending your message…"); sendMessage(spoken); }
     };
     recognitionRef.current = recognition; recognition.start();
   }
@@ -128,7 +133,7 @@ function App() {
 
   return <div className="app-shell">
     <aside className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
-      <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Back to AI home" title="Back to AI home"><span aria-hidden="true">←</span><span>Back to AI</span></button></div>
+      <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Back" title="Back"><span aria-hidden="true">←</span><span>Back</span></button></div>
       <button className="new-chat" onClick={() => { setMessages([]); setPage("AI Chat"); setPendingFiles([]); setSidebarOpen(false); }}>＋ <span>New chat</span></button>
       <div className="nav-label">WORKSPACE</div>
       <nav className="side-nav">
@@ -149,7 +154,7 @@ function App() {
     <div className="app-content">
       <header className="app-topbar">
         <button className="mobile-menu" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle menu">☰</button>
-        <div className="topbar-title">DivaLiskid AI</div>
+        <div className="topbar-brand"><span className="brand-mark">D</span><span>DivaLiskid AI</span></div>
       </header>
 
       <main className={page === "Browser" ? "page-main browser-page" : "page-main"}>
@@ -167,8 +172,8 @@ function App() {
             <div className="composer">
               <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept="image/*,application/pdf,text/plain,text/csv,.txt,.csv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={addAttachments}/>
               <button className="attach-button" type="button" title="Attach a file, photo or PDF" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}><span className="attach-symbol">＋</span><span className="attach-label">Attach</span></button>
-              <textarea value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI" rows={1} disabled={loading}/>
-              <button className="mic-button" onClick={() => { setVoiceOpen(true); }} title="Voice mode">◉</button>
+              <textarea ref={messageInputRef} value={message} onChange={e => { setMessage(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 180) + "px"; }} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI" rows={1} disabled={loading}/>
+              <button className="mic-button" onClick={() => { setVoiceOpen(true); }} title="AI Voice">◉</button><button className="voice-chat-button" onClick={() => { setVoiceChatOpen(true); setVoiceChatActive(true); setVoiceStatus("Voice chat is ready. Tap the microphone to talk."); }} title="Voice chat">〰</button>
               <button className="send-button" onClick={() => sendMessage()} disabled={loading || uploading || (!message.trim() && pendingFiles.length === 0)} aria-label="Send">{loading ? "…" : "↑"}</button>
             </div>
             {uploading && <p className="composer-hint">Uploading attachments securely…</p>}{error && <p className="attachment-error">{error}</p>}
@@ -184,7 +189,7 @@ function App() {
       </main>
     </div>
 
-    {voiceOpen && <div className="voice-overlay" role="dialog" aria-modal="true" aria-label="DivaLiskid voice center">
+    {voiceChatOpen && <div className="voice-overlay voice-chat-overlay" role="dialog" aria-modal="true" aria-label="DivaLiskid live voice chat"><button className="voice-close" onClick={() => { setVoiceChatActive(false); setVoiceChatOpen(false); try { recognitionRef.current?.stop(); } catch {} window.speechSynthesis?.cancel(); }}>×</button><div className="voice-center"><div className="eyebrow">DIVALISKID AI · LIVE VOICE CHAT</div><h2>Talk naturally</h2><p>{voiceStatus}</p><button className={listening ? "voice-orb listening" : "voice-orb"} onClick={() => { if (listening) { recognitionRef.current?.stop(); setListening(false); } else startVoice(); }} aria-label={listening ? "Stop listening" : "Start talking"}><span>〰</span></button><div className="voice-actions"><button onClick={() => { window.speechSynthesis?.cancel(); setVoiceStatus("Playback stopped."); }}>Stop speaking</button><button onClick={() => { setVoiceChatActive(false); setVoiceChatOpen(false); try { recognitionRef.current?.stop(); } catch {} window.speechSynthesis?.cancel(); }}>End voice chat</button></div><small>Voice chat uses your browser microphone and speech services. Keep this screen open while talking.</small></div></div>}\n\n    {voiceOpen && <div className="voice-overlay" role="dialog" aria-modal="true" aria-label="DivaLiskid voice center">
       <button className="voice-close" onClick={() => { try { recognitionRef.current?.stop(); } catch {} setListening(false); setVoiceOpen(false); window.speechSynthesis?.cancel(); }}>×</button>
       <div className="voice-center"><div className="eyebrow">DIVALISKID AI · VOICE CENTER</div><h2>How can I help?</h2><p>{voiceStatus}</p>
         <button className={listening ? "voice-orb listening" : "voice-orb"} onClick={listening ? () => { recognitionRef.current?.stop(); setListening(false); } : startVoice} aria-label={listening ? "Stop listening" : "Start voice input"}><span>◉</span></button>
