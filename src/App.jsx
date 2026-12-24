@@ -3,6 +3,7 @@ import Wallet from "./Wallet.jsx";
 import Auth from "./Auth.jsx";
 import Browser from "./Browser.jsx";
 import AdminDashboard from "./AdminDashboard.jsx";
+import Attachments from "./Attachments.jsx";
 import { supabase } from "./supabase.js";
 
 function App() {
@@ -118,6 +119,7 @@ function App() {
   const menu = [
     "Home",
     "AI Chat",
+    "Attachments",
     "Browser",
     "Power Research",
     "Coding",
@@ -234,6 +236,8 @@ function App() {
           </section>
         )}
 
+        {page === "Attachments" && <Attachments user={session.user} />}
+
         {page === "Browser" && <Browser />}
 
         {page === "Wallet" && <Wallet />}
@@ -264,6 +268,7 @@ function App() {
 
         {page !== "Home" &&
           page !== "AI Chat" &&
+          page !== "Attachments" &&
           page !== "Browser" &&
           page !== "Wallet" &&
           page !== "My Account" &&
