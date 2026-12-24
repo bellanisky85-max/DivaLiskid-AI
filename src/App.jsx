@@ -13,7 +13,6 @@ const tools = [
   { name: "Coding", icon: "⌘", desc: "Write, explain and debug code", group: "AI workspace" },
   { name: "Creative Studio", icon: "✧", desc: "Create and develop ideas", group: "Create" },
   { name: "Browser", icon: "◎", desc: "Browse the web in a full-screen workspace", group: "Explore" },
-  { name: "My Files", icon: "▤", desc: "Your attached and saved files", group: "Explore" },
   { name: "Wallet", icon: "◈", desc: "Manage your account wallet", group: "Account" },
   { name: "My Account", icon: "◉", desc: "Profile and account settings", group: "Account" }
 ];
@@ -109,7 +108,7 @@ function App() {
     recognition.onresult = event => {
       const spoken = event.results[0][0].transcript.trim();
       const command = spoken.toLowerCase();
-      const destinations = { dashboard: "Dashboard", home: "Dashboard", chat: "AI Chat", browser: "Browser", research: "Power Research", coding: "Coding", "creative studio": "Creative Studio", wallet: "Wallet", files: "My Files", account: "My Account" };
+      const destinations = { dashboard: "Dashboard", home: "Dashboard", chat: "AI Chat", browser: "Browser", research: "Power Research", coding: "Coding", "creative studio": "Creative Studio", wallet: "Wallet", account: "My Account" };
       const match = Object.keys(destinations).find(key => command === "open " + key || command === "go to " + key);
       if (match) { setPage(destinations[match]); setVoiceStatus("Opening " + destinations[match]); }
       else { setMessage(spoken); setVoiceStatus("Sending your message…"); sendMessage(spoken); }
@@ -137,11 +136,11 @@ function App() {
       </nav>
       <div className="nav-label">EXPLORE</div>
       <nav className="side-nav">
-        {tools.slice(4,6).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}
+        {tools.slice(4,5).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}
       </nav>
       <div className="nav-label">ACCOUNT</div>
       <nav className="side-nav">
-        {tools.slice(6).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}
+        {tools.slice(5).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}
         {canViewAdmin && <button className={page === "Admin Dashboard" ? "selected" : ""} onClick={() => { setPage("Admin Dashboard"); setSidebarOpen(false); }}><span className="nav-icon">▣</span>Admin Dashboard</button>}
       </nav>
       <div className="sidebar-user"><span className="user-dot">{(session.user.email || "U")[0].toUpperCase()}</span><span className="user-email">{session.user.email}</span><button onClick={signOut} title="Sign out">↪</button></div>
@@ -150,7 +149,7 @@ function App() {
     <div className="app-content">
       <header className="app-topbar">
         <button className="mobile-menu" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle menu">☰</button>
-        <div className="topbar-title">{page === "Dashboard" ? "Your AI workspace" : page}</div>
+        {page !== "Dashboard" && <button className="back-dashboard" onClick={() => { setPage("Dashboard"); setSidebarOpen(false); }} aria-label="Back to dashboard">← <span>Dashboard</span></button>}<div className="topbar-title">{page === "Dashboard" ? "Your AI workspace" : page}</div>
       </header>
 
       <main className={page === "Browser" ? "page-main browser-page" : "page-main"}>
@@ -172,7 +171,7 @@ function App() {
             {pendingFiles.length > 0 && <div className="pending-files">{pendingFiles.map(file => <div className="file-chip" key={file.id}>📎 <span>{file.name}</span><button onClick={() => setPendingFiles(items => items.filter(item => item.id !== file.id))}>×</button></div>)}</div>}
             <div className="composer">
               <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept="*/*" onChange={addAttachments}/>
-              <button className="attach-button" type="button" title="Attach a file" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}>＋</button>
+              <button className="attach-button" type="button" title="Attach a file, photo or PDF" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}><span className="attach-symbol">＋</span><span className="attach-label">Attach</span></button>
               <textarea value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI" rows={1} disabled={loading}/>
               <button className="mic-button" onClick={() => { setVoiceOpen(true); }} title="Voice mode">◉</button>
               <button className="send-button" onClick={() => sendMessage()} disabled={loading || uploading || (!message.trim() && pendingFiles.length === 0)} aria-label="Send">{loading ? "…" : "↑"}</button>
@@ -186,7 +185,6 @@ function App() {
         {page === "Wallet" && <Wallet/>}
         {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard/>}
         {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
-        {page === "My Files" && <section className="feature-panel"><h1>My Files</h1><p>Attach files inside AI Chat to add them to your private file storage. PDF and Office files can be stored, but their contents are not yet extracted for AI reading.</p><button onClick={() => setPage("AI Chat")}>Open chat and attach a file</button></section>}
         {["Power Research","Coding","Creative Studio"].includes(page) && <section className="feature-panel"><div className="eyebrow">DivaLiskid workspace</div><h1>{page}</h1><p>Use the unified AI chat to work on {page.toLowerCase()}. This dedicated workspace is organized here while its specialized tools are being connected.</p><button onClick={() => { setMessage("Help me with " + page.toLowerCase() + ": "); setPage("AI Chat"); }}>Continue in AI Chat</button></section>}
       </main>
     </div>
