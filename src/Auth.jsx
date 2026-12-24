@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { supabase } from "./supabase.js";
 
 export default function Auth({ onLogin }) {
-  const [mode, setMode] = useState("signup");
+  const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -54,50 +54,18 @@ export default function Auth({ onLogin }) {
   }
 
   return (
-    <div className="chat">
-      <h2>👑 DivaLiskid AI</h2>
-      <h3>{mode === "signup" ? "Create your account" : "Welcome back"}</h3>
-
-      <form onSubmit={handleSubmit}>
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email address"
-          required
-        />
-
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password (minimum 8 characters)"
-          minLength={8}
-          required
-        />
-
-        <button type="submit" disabled={loading}>
-          {loading
-            ? "Please wait..."
-            : mode === "signup"
-              ? "Create account"
-              : "Sign in"}
-        </button>
+    <main className="auth-screen"><section className="auth-card">
+      <div className="auth-brand"><span className="auth-brand-mark">D</span><span>DivaLiskid AI</span></div>
+      <h1>{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
+      <p className="auth-subtitle">{mode === "signup" ? "Create your account to enter your all-in-one AI workspace." : "Sign in to continue to your AI workspace."}</p>
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" autoComplete="email" required />
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (minimum 8 characters)" minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} required />
+        <button className="auth-submit" type="submit" disabled={loading}>{loading ? "Please wait…" : mode === "signup" ? "Create account" : "Sign in"}</button>
       </form>
-
-      <p>{notice}</p>
-
-      <button
-        type="button"
-        onClick={() => {
-          setMode(mode === "signup" ? "login" : "signup");
-          setNotice("");
-        }}
-      >
-        {mode === "signup"
-          ? "Already have an account? Sign in"
-          : "Need an account? Sign up"}
-      </button>
-    </div>
+      {notice && <p className="auth-notice" role="status">{notice}</p>}
+      <button className="auth-switch" type="button" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setNotice(""); }}>{mode === "signup" ? "Already have an account? Sign in" : "New to DivaLiskid AI? Create an account"}</button>
+      <p className="auth-footer">Your account keeps your workspace and files connected.</p>
+    </section></main>
   );
 }
