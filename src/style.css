@@ -517,3 +517,37 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
 .voice-tool-primary,.voice-tool-secondary,.voice-tool-actions button{min-height:30px;padding:6px 9px;font-size:11px}
 .voice-note-row{font-size:10px;gap:4px}
 @media(max-width:420px){.voice-tool-panel{width:min(245px,calc(100vw - 20px));max-height:min(30vh,215px);padding:8px}}
+
+
+/* Compact voice recorder strip embedded in the full-width chat composer */
+.chat-workspace{width:min(100%,1120px)}
+.composer-area{width:100%}
+.composer{width:100%;box-sizing:border-box}
+.voice-tools{gap:5px;flex:0 0 auto}
+.voice-inline-recorder{position:absolute;left:10px;right:10px;bottom:calc(100% + 8px);z-index:35;display:flex;align-items:center;gap:9px;min-height:42px;padding:5px 9px;border:1px solid #d8d8d8;border-radius:14px;background:#fff;color:#171717;box-shadow:0 5px 22px #00000018}
+.voice-level-line{height:20px;flex:1;display:flex;align-items:center;justify-content:center;gap:3px;min-width:35px}
+.voice-level-line i{display:block;width:3px;height:5px;border-radius:3px;background:#777}
+.voice-level-line.is-recording i{animation:voice-wave .65s ease-in-out infinite alternate}
+.voice-level-line.is-recording i:nth-child(2n){animation-delay:.18s}
+.voice-level-line.is-recording i:nth-child(3n){animation-delay:.32s}
+@keyframes voice-wave{to{height:18px;background:#111}}
+.voice-record,.voice-stop,.voice-send,.voice-dismiss{height:30px;min-width:30px;padding:0 9px;border:0;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer}
+.voice-record{background:#111;color:#fff;border-radius:50%;width:30px;padding:0}
+.voice-stop{background:#fee2e2;color:#a11;border-radius:50%;width:30px;padding:0}
+.voice-send{background:#111;color:#fff}
+.voice-send:disabled{opacity:.5}
+.voice-dismiss{background:#eee;color:#333;min-width:26px;padding:0;font-size:17px}
+.voice-inline-status{position:absolute;left:8px;top:calc(100% + 3px);padding:2px 6px;border-radius:5px;background:#fff;color:#555;font-size:9px;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 4px #0001}
+@media(max-width:520px){
+ .chat-workspace{width:100%;padding-left:8px;padding-right:8px}
+ .composer{gap:4px;padding:6px}
+ .voice-tools{gap:3px}
+ .voice-tool-recorder,.voice-tool-notes,.voice-tool-live{width:30px;height:30px;flex-basis:30px}
+ .voice-tool-recorder svg,.voice-tool-notes svg,.voice-tool-live svg{width:16px;height:16px}
+ .attach-button,.send-button{width:30px;height:30px;flex-basis:30px}
+ .voice-inline-recorder{left:4px;right:4px}
+}
+
+
+/* Anchor the compact recorder strip to the chat composer, not the page. */
+.composer{position:relative}
