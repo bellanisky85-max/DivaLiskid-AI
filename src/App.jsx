@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
 import VoiceTools from "./VoiceTools.jsx";
-import DesignStudio from "./DesignStudio.jsx";
 import Wallet from "./Wallet.jsx";
 import Auth from "./Auth.jsx";
 import Browser from "./Browser.jsx";
@@ -22,7 +21,6 @@ const BUCKET = "user-attachments";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const tools = [
   { name: "AI Chat", icon: "✳", group: "WORKSPACE" },
-  { name: "Chat & Style Studio", icon: "⚙", group: "PERSONALIZE" },
   { name: "Power Research", icon: "⌕", group: "WORKSPACE" },
   { name: "Coding", icon: "⌘", group: "WORKSPACE" },
   { name: "Creative Studio", icon: "✧", group: "CREATE" },
@@ -192,7 +190,7 @@ function App() {
       : "\n\n[Attached file saved privately: " + file.name + ". This file type is stored but its contents are not readable by the AI yet.]").join("").slice(0, 6000);
     const userContent = (text || "Please see my attached file(s).") + context;
     const next = [...messages, { role: "user", content: userContent }];
-    setMessages(next); setMessage(""); setPendingFiles([]); setError(""); setLoading(true);
+    setMessages(next); setMessage(""); if (messageInputRef.current) messageInputRef.current.style.height = "24px"; setPendingFiles([]); setError(""); setLoading(true);
     let activeConversationId = conversationId;
     if (supabase && session?.user?.id) {
       try {
@@ -293,7 +291,7 @@ function App() {
         <div className="topbar-brand"><span className="brand-mark">D</span><span>DivaLiskid AI</span></div>
       </header>
 
-      <main className={page === "Browser" ? "page-main browser-page" : "page-main"}>
+      <main className={page === "Browser" ? "page-main browser-page" : (page === "AI Chat" || page === "Dashboard") ? "page-main chat-page" : "page-main"}>
 
 
         {(page === "AI Chat" || page === "Dashboard") && <section className={"chat-workspace chat-width-" + design.chatWidth + " chat-bg-" + design.chatBackground + " chat-bubble-" + design.bubbleStyle}>
@@ -307,23 +305,22 @@ function App() {
             <div className="composer">
               <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept="image/*,application/pdf,text/plain,text/csv,.txt,.csv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={addAttachments}/>
               <button className="attach-button" type="button" title="Attach a file, photo or PDF" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}><span className="attach-symbol">＋</span><span className="attach-label">Attach</span></button>
-              <textarea ref={messageInputRef} value={message} onChange={e => { setMessage(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 180) + "px"; }} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI" rows={1} disabled={loading}/>
+              <textarea ref={messageInputRef} value={message} onChange={e => { setMessage(e.target.value); e.target.style.height = "24px"; e.target.style.height = Math.min(e.target.scrollHeight, 180) + "px"; }} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI" rows={1} disabled={loading}/>
               <VoiceTools onSendToAI={text => sendMessage("Voice message transcript: " + text)} onLiveVoice={() => { setVoiceChatOpen(true); setVoiceChatActive(true); setVoiceStatus("Voice chat is ready. Tap the microphone to talk."); }} />
               <button className="send-button" onClick={() => sendMessage()} disabled={loading || uploading || (!message.trim() && pendingFiles.length === 0)} aria-label="Send">{loading ? "…" : "↑"}</button>
             </div>
             {uploading && <p className="composer-hint">Uploading attachments securely…</p>}{error && <p className="attachment-error">{error}</p>}
-            <p className="composer-hint">Enter to send · Shift + Enter for a new line · Files are stored privately</p>
           </div>
         </section>}
 
-        {page === "Chat & Style Studio" && <DesignStudio design={design} onApply={(nextDesign) => { setDesign(nextDesign); setPage("AI Chat"); setSidebarOpen(false); }}/>}
+
         {page === "Browser" && <Browser/>}
         {page === "AI Video Studio" && <VideoStudio/>}
         {suitePages.includes(page) && <FeatureSuite feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }}/>}
         {page === "Phone Access" && <PhoneAccess/>}
         {page === "Wallet" && <Wallet/>}
         {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard design={design}/>}
-        {page === "Settings" && <Settings session={session} onOpenDesign={() => setPage("Chat & Style Studio")} onOpenPhoneAccess={() => setPage("Phone Access")}/>}
+        {page === "Settings" && <Settings session={session} onOpenPhoneAccess={() => setPage("Phone Access")}/>}
         {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Phone Verification")}>Verify phone number</button><button className="secondary-feature-button" onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
         {page !== "AI Chat" && page !== "Dashboard" && page !== "AI Video Studio" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && page !== "Settings" && page !== "Phone Access" && !suitePages.includes(page) && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }} onOpenPhoneAccess={() => { setPage("Phone Access"); setSidebarOpen(false); }}/>} 
       </main>
