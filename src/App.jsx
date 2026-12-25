@@ -62,7 +62,7 @@ const tools = [
 const suitePages = ["Feature Center","AI Agents","Coding & App Builder","Project Studio","Translation","Learning Studio","Creative Writing","Audio & Music Studio","Documents & PDF","Publishing Studio","Android App Awareness","Screen Activity","AI Image Studio","AI Memory","Marketplace","Finance & Wallet","Power Research","Coding","Creative Studio","Audio Studio","Documents","Publishing","Phone Assistant"];
 
 function App() {
-  const [page, setPage] = useState("Dashboard");
+  const [page, setPage] = useState("AI Chat");
   const [design, setDesign] = useState(() => { try { return { theme:"light", accent:"black", layout:"modern", spacing:"comfortable", sidebar:"chatgpt", chatWidth:"wide", chatBackground:"white", bubbleStyle:"chatgpt", adminLayout:"sidebar", voicePersonality:"friendly", voiceType:"neutral", voiceEngine:"natural", voiceSpeed:1, voiceColor:"purple", ...JSON.parse(localStorage.getItem("divaliskid-design") || "{}") }; } catch { return { theme:"light", accent:"black", layout:"modern", spacing:"comfortable", sidebar:"chatgpt", chatWidth:"wide", chatBackground:"white", bubbleStyle:"chatgpt", adminLayout:"sidebar", voicePersonality:"friendly", voiceType:"neutral", voiceEngine:"natural", voiceSpeed:1, voiceColor:"purple" }; } });
   useEffect(() => { localStorage.setItem("divaliskid-design", JSON.stringify(design)); }, [design]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -279,7 +279,7 @@ function App() {
 
   return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111", "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed"}}>
     <aside data-sidebar-style={design.sidebar} className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
-      <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("Dashboard"); setSidebarOpen(false); }} aria-label="Home" title="Home"><span aria-hidden="true">⌂</span><span>Home · All features</span></button></div>
+      <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Home" title="AI Chat"><span aria-hidden="true">⌂</span><span>AI Chat</span></button></div>
       <button className="new-chat" onClick={startNewChat}>＋ <span>New chat</span></button>
       <div className="sidebar-history">
         <div className="nav-label">RECENT CONVERSATIONS</div>
@@ -297,7 +297,7 @@ function App() {
 
     <div className="app-content">
       <header className="app-topbar">
-        <button className="mobile-menu" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle menu">☰</button>
+        <button className="mobile-menu menu-toggle" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle navigation menu" title="Menu">☰</button>
         <div className="topbar-brand"><span className="brand-mark">D</span><span>DivaLiskid AI</span></div>
       </header>
 
