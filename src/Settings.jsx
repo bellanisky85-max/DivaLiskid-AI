@@ -1,0 +1,73 @@
+import React, { useEffect, useState } from "react";
+import "./settings.css";
+
+const defaults = { language: "English", responseStyle: "balanced", showHints: true };
+
+export default function Settings({ session, onOpenDesign, onOpenPhoneAccess }) {
+  const [preferences, setPreferences] = useState(() => {
+    try { return { ...defaults, ...JSON.parse(localStorage.getItem("divaliskid-app-preferences") || "{}") }; }
+    catch { return defaults; }
+  });
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    localStorage.setItem("divaliskid-app-preferences", JSON.stringify(preferences));
+  }, [preferences]);
+
+  const providers = [...new Set((session?.user?.identities || []).map(item => item.provider).filter(Boolean))];
+  const created = session?.user?.created_at ? new Date(session.user.created_at).toLocaleDateString() : "Not available";
+
+  function update(key, value) {
+    setPreferences(current => ({ ...current, [key]: value }));
+    setNotice("Your preference has been saved on this device.");
+  }
+
+  return <section className="settings-page">
+    <div className="settings-heading">
+      <div className="eyebrow">DIVALISKID AI · YOUR WORKSPACE</div>
+      <h1>Settings</h1>
+      <p>Manage your account details and workspace preferences.</p>
+    </div>
+
+    <section className="settings-card">
+      <div className="settings-card-heading"><div><h2>Account</h2><p>Your signed-in account information.</p></div><span className="settings-state">Signed in</span></div>
+      <div className="settings-detail"><span>Email address</span><strong>{session?.user?.email || "Unavailable"}</strong></div>
+      <div className="settings-detail"><span>Account created</span><strong>{created}</strong></div>
+      <div className="settings-detail"><span>Sign-in provider</span><strong>{providers.length ? providers.join(", ") : "Email or configured provider"}</strong></div>
+    </section>
+
+    <section className="settings-card">
+      <div className="settings-card-heading"><div><h2>Workspace preferences</h2><p>These choices are saved locally on this device.</p></div></div>
+      <label className="settings-field">Preferred language
+        <select value={preferences.language} onChange={event => update("language", event.target.value)}>
+          {["English", "Hausa", "Yoruba", "Igbo", "French", "Arabic", "Spanish", "Portuguese", "Chinese"].map(language => <option key={language}>{language}</option>)}
+        </select>
+      </label>
+      <label className="settings-field">AI response style
+        <select value={preferences.responseStyle} onChange={event => update("responseStyle", event.target.value)}>
+          <option value="concise">Concise</option><option value="balanced">Balanced</option><option value="detailed">Detailed</option>
+        </select>
+      </label>
+      <label className="settings-toggle"><span><strong>Show workspace guidance</strong><small>Display setup notes where a feature still needs its engine or platform connection.</small></span><input type="checkbox" checked={preferences.showHints} onChange={event => update("showHints", event.target.checked)}/></label>
+      {notice && <p className="settings-notice" role="status">{notice}</p>}
+    </section>
+
+    <section className="settings-card">
+      <div className="settings-card-heading"><div><h2>App appearance & voice</h2><p>Change the interface, chat layout and available browser voice options.</p></div></div>
+      <button className="settings-action" onClick={onOpenDesign}>Open Chat & Style Studio <span>→</span></button>
+    </section>
+
+    <section className="settings-card">
+      <div className="settings-card-heading"><div><h2>Phone permissions</h2><p>Review browser permissions and the current Android integration stage.</p></div></div>
+      <button className="settings-action" onClick={onOpenPhoneAccess}>Open Phone Access <span>→</span></button>
+    </section>
+
+    <section className="settings-card">
+      <div className="settings-card-heading"><div><h2>Feature connection status</h2><p>Current capabilities are shown honestly; pending connections are not presented as active.</p></div></div>
+      <div className="settings-detail"><span>AI chat workspace</span><strong>Available when server AI credentials are configured</strong></div>
+      <div className="settings-detail"><span>Image, audio and specialist AI engines</span><strong>Provider connection required</strong></div>
+      <div className="settings-detail"><span>Native Android assistant and screen activity</span><strong>Android integration not connected</strong></div>
+      <div className="settings-detail"><span>Cloud-synced workspace preferences</span><strong>Not connected yet</strong></div>
+    </section>
+  </section>;
+}
