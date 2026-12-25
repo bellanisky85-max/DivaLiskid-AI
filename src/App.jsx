@@ -51,7 +51,7 @@ const tools = [
   { name: "Android App Awareness", icon: "◉", group: "PHONE" },
   { name: "Screen Activity", icon: "▣", group: "PHONE" }
 ];
-const suitePages = ["Feature Center","AI Agents","Coding & App Builder","Project Studio","Translation","Learning Studio","Creative Writing","Audio & Music Studio","Documents & PDF","Publishing Studio","Android App Awareness","Screen Activity","AI Image Studio","AI Memory","Marketplace","Finance & Wallet"];
+const suitePages = ["Feature Center","AI Agents","Coding & App Builder","Project Studio","Translation","Learning Studio","Creative Writing","Audio & Music Studio","Documents & PDF","Publishing Studio","Android App Awareness","Screen Activity","AI Image Studio","AI Memory","Marketplace","Finance & Wallet","Power Research","Coding","Creative Studio","Audio Studio","Documents","Publishing","Phone Assistant"];
 
 function App() {
   const [page, setPage] = useState("AI Chat");
