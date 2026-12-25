@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import VoiceTools from "./VoiceTools.jsx";
 import Wallet from "./Wallet.jsx";
 import Auth from "./Auth.jsx";
 import Browser from "./Browser.jsx";
@@ -211,7 +212,7 @@ function App() {
               <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept="image/*,application/pdf,text/plain,text/csv,.txt,.csv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={addAttachments}/>
               <button className="attach-button" type="button" title="Attach a file, photo or PDF" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}><span className="attach-symbol">＋</span><span className="attach-label">Attach</span></button>
               <textarea ref={messageInputRef} value={message} onChange={e => { setMessage(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 180) + "px"; }} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI" rows={1} disabled={loading}/>
-              <button className="mic-button" onClick={() => { setVoiceOpen(true); }} title="AI Voice">◉</button><button className="voice-chat-button" onClick={() => { setVoiceChatOpen(true); setVoiceChatActive(true); setVoiceStatus("Voice chat is ready. Tap the microphone to talk."); }} title="Voice chat">〰</button>
+              <VoiceTools supabase={supabase} session={session} setMessage={setMessage} onLiveVoice={() => { setVoiceChatOpen(true); setVoiceChatActive(true); setVoiceStatus("Voice chat is ready. Tap the microphone to talk."); }} />
               <button className="send-button" onClick={() => sendMessage()} disabled={loading || uploading || (!message.trim() && pendingFiles.length === 0)} aria-label="Send">{loading ? "…" : "↑"}</button>
             </div>
             {uploading && <p className="composer-hint">Uploading attachments securely…</p>}{error && <p className="attachment-error">{error}</p>}
