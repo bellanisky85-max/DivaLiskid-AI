@@ -8,3 +8,8 @@
 .settings-toggle{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-top:14px;padding-top:14px;border-top:1px solid #3b3b42}.settings-toggle span{display:grid;gap:5px}.settings-toggle strong{font-size:12px}.settings-toggle small{color:#9999a4;font-size:11px;line-height:1.5}.settings-toggle input{width:18px;height:18px;accent-color:#a995f5}
 .settings-action{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;border:1px solid #4b4b54;border-radius:9px;background:#222226;color:#eee;text-align:left;font-size:12px}.settings-action:hover{border-color:#8975c8;background:#302d37}.settings-action span{color:#c1adff;font-size:17px}.settings-notice{margin:12px 0 0;color:#bba9f3;font-size:11px}
 @media(max-width:600px){.settings-card{padding:16px}.settings-detail{align-items:flex-start;flex-direction:column;gap:5px}.settings-detail strong{max-width:100%;text-align:left}.settings-card-heading h2{font-size:15px}}
+
+
+/* Clear account sign-out action */
+.settings-signout{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:16px;padding:11px 16px;border:1px solid #d8d8d8;border-radius:10px;background:#fff;color:#171717;font-size:13px;font-weight:700;cursor:pointer}
+.settings-signout:hover{background:#f2f2f2;border-color:#aaa}
