@@ -3,6 +3,13 @@ name: Deploy DivaLiskid AI to Cloudflare
 on:
   push:
     branches: [main]
+    paths:
+      - "src/**"
+      - "package.json"
+      - "index.html"
+      - "worker.js"
+      - "wrangler.toml"
+      - ".github/workflows/cloudflare-deploy.yml"
   workflow_dispatch:
 
 permissions:
