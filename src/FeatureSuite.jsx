@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./feature-suite.css";
+import { supabase } from "./supabase.js";
 
 const groups = [
   { title: "AI workspace", icon: "✳", items: [
@@ -70,29 +71,55 @@ export default function FeatureSuite({ feature, onOpenChat }) {
   const [language, setLanguage] = useState("English");
   const [targetLanguage, setTargetLanguage] = useState("French");
   const [notice, setNotice] = useState("");
+  const [userId, setUserId] = useState(null);
 
   useEffect(() => { setActive(feature || "Feature Center"); setNotice(""); }, [feature]);
   useEffect(() => {
     try { setSaved(JSON.parse(localStorage.getItem("divaliskid-feature-drafts") || "[]")); }
     catch { setSaved([]); }
+    supabase?.auth.getUser().then(({ data }) => setUserId(data?.user?.id || null));
   }, []);
+
+  useEffect(() => {
+    let activeRequest = true;
+    if (!supabase || !userId) return () => { activeRequest = false; };
+    supabase.from("diva_feature_drafts").select("id,feature,title,details,created_at")
+      .eq("user_id", userId).order("updated_at", { ascending: false }).limit(50)
+      .then(({ data, error }) => {
+        if (!activeRequest || error || !data) return;
+        const cloudDrafts = data.map(item => ({ id: item.id, feature: item.feature, title: item.title, details: item.details, createdAt: item.created_at }));
+        setSaved(current => {
+          const merged = [...cloudDrafts, ...current.filter(item => !cloudDrafts.some(cloud => cloud.id === item.id))].slice(0, 50);
+          localStorage.setItem("divaliskid-feature-drafts", JSON.stringify(merged));
+          return merged;
+        });
+      });
+    return () => { activeRequest = false; };
+  }, [userId]);
 
   const selected = useMemo(() => groups.flatMap(group => group.items).find(item => item[0] === active), [active]);
   const prompts = starter[active] || ["Workspace title", "Add your notes and requirements"];
   const isPhone = ["Phone Assistant", "Android App Awareness", "Screen Activity"].includes(active);
 
-  function saveDraft() {
+  async function saveDraft() {
     if (!title.trim() && !details.trim()) { setNotice("Add a title or some notes before saving."); return; }
-    const next = [{ id: Date.now(), feature: active, title: title.trim() || active + " draft", details: details.trim(), createdAt: new Date().toISOString() }, ...saved].slice(0, 50);
+    const draft = { id: crypto.randomUUID(), feature: active, title: title.trim() || active + " draft", details: details.trim(), createdAt: new Date().toISOString() };
+    const next = [draft, ...saved].slice(0, 50);
     setSaved(next);
     localStorage.setItem("divaliskid-feature-drafts", JSON.stringify(next));
-    setNotice("Saved on this device. Cloud sync will be connected in the backend stage.");
+    if (supabase && userId) {
+      const { error } = await supabase.from("diva_feature_drafts").insert({ id: draft.id, user_id: userId, feature: draft.feature, title: draft.title, details: draft.details });
+      setNotice(error ? "Saved on this device. Apply the database migration to enable account sync." : "Draft saved on this device and to your account.");
+    } else setNotice("Draft saved on this device.");
   }
 
-  function removeDraft(id) {
+  async function removeDraft(id) {
     const next = saved.filter(item => item.id !== id);
     setSaved(next);
     localStorage.setItem("divaliskid-feature-drafts", JSON.stringify(next));
+    if (supabase && userId && typeof id === "string") {
+      await supabase.from("diva_feature_drafts").delete().eq("id", id).eq("user_id", userId);
+    }
   }
 
   if (!selected && active !== "Feature Center") setActive("Feature Center");
@@ -107,7 +134,7 @@ export default function FeatureSuite({ feature, onOpenChat }) {
     {active === "Feature Center" ? <>
       <div className="suite-banner"><span>✳</span><div><strong>One workspace. Many capabilities.</strong><p>Feature screens and project controls are being prepared first. Real AI generation, cloud sync and device integrations will be connected in the engine stage.</p></div></div>
       {groups.map(group => <div className="suite-group" key={group.title}><h2><span>{group.icon}</span>{group.title}</h2><div className="suite-grid">{group.items.map(([name, description]) => <button className="suite-card" key={name} onClick={() => { setActive(name); setTitle(""); setDetails(""); setNotice(""); }}><span className="suite-card-icon">{group.icon}</span><strong>{name}</strong><p>{description}</p><span className="suite-open">Open workspace →</span></button>)}</div></div>)}
-      <div className="suite-saved"><div><h2>Saved workspace drafts</h2><p>Drafts are currently stored on this device.</p></div>{saved.length === 0 ? <span className="suite-empty">No drafts saved yet.</span> : saved.slice(0,5).map(item => <div className="suite-draft" key={item.id}><div><strong>{item.title}</strong><small>{item.feature} · {new Date(item.createdAt).toLocaleDateString()}</small></div><button onClick={() => removeDraft(item.id)}>Delete</button></div>)}</div>
+      <div className="suite-saved"><div><h2>Saved workspace drafts</h2><p>Drafts are saved on this device and sync to your account when the database is enabled.</p></div>{saved.length === 0 ? <span className="suite-empty">No drafts saved yet.</span> : saved.slice(0,5).map(item => <div className="suite-draft" key={item.id}><div><strong>{item.title}</strong><small>{item.feature} · {new Date(item.createdAt).toLocaleDateString()}</small></div><button onClick={() => removeDraft(item.id)}>Delete</button></div>)}</div>
     </> : <div className="suite-workspace">
       <div className="suite-workspace-top"><div><span className="suite-workspace-icon">✧</span><div><strong>{active}</strong><small>Feature workspace · setup stage</small></div></div><span className="suite-status">Workspace ready · Engine not connected</span></div>
       {active === "Translation" && <div className="suite-language-row"><label>From<select value={language} onChange={e=>setLanguage(e.target.value)}>{["English","French","Spanish","Arabic","Hausa","Yoruba","Igbo","Portuguese","Chinese","Auto-detect"].map(x=><option key={x}>{x}</option>)}</select></label><label>To<select value={targetLanguage} onChange={e=>setTargetLanguage(e.target.value)}>{["English","French","Spanish","Arabic","Hausa","Yoruba","Igbo","Portuguese","Chinese"].map(x=><option key={x}>{x}</option>)}</select></label></div>}
@@ -119,6 +146,6 @@ export default function FeatureSuite({ feature, onOpenChat }) {
       {notice && <p className="suite-notice" role="status">{notice}</p>}
       <div className="suite-saved"><h2>Recent drafts for {active}</h2>{saved.filter(item=>item.feature===active).length===0?<span className="suite-empty">No drafts for this workspace yet.</span>:saved.filter(item=>item.feature===active).map(item=><div className="suite-draft" key={item.id}><div><strong>{item.title}</strong><small>{new Date(item.createdAt).toLocaleString()}</small><p>{item.details}</p></div><button onClick={()=>removeDraft(item.id)}>Delete</button></div>)}</div>
     </div>}
-    <p className="suite-footnote">Feature-first build: this stage creates the workspace and saves local drafts. It does not claim that an AI engine, cloud sync, payment service or Android integration is already active.</p>
+    <p className="suite-footnote">Feature-first build: this stage creates the workspace and saves local drafts. Specialist AI engines, payments and Android integrations still require their service connections.</p>
   </section>;
 }
