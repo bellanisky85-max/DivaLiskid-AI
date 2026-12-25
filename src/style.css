@@ -627,3 +627,19 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
   .chat-page .chat-workspace{padding-left:8px;padding-right:8px}
   .chat-page .composer-area{padding-bottom:calc(6px + env(safe-area-inset-bottom))}
 }
+
+
+/* Modern ChatGPT-style navigation: clear categories, complete feature access. */
+.sidebar{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#555 transparent}
+.sidebar-top{flex:0 0 auto}
+.sidebar-history{flex:0 0 auto;min-height:0}
+.sidebar .nav-label{padding:15px 10px 6px;color:#92929b;font-size:10px;font-weight:750;letter-spacing:1.15px}
+.sidebar .side-nav{gap:2px;margin-bottom:2px}
+.sidebar .side-nav button{min-height:38px;padding:9px 10px;border-radius:9px;font-size:13px;line-height:1.35}
+.sidebar .side-nav button.selected{background:#34343a;color:#fff}
+.sidebar .nav-icon{flex:0 0 20px}
+.sidebar-user{position:sticky;bottom:0;z-index:4;flex:0 0 auto;background:#171717}
+@media(max-width:760px){
+  .sidebar{overflow-y:auto;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  .sidebar-user{position:sticky;bottom:0}
+}
