@@ -145,7 +145,8 @@ function App() {
       setMessages([...next, { role: "assistant", content: result.reply }]);
       if ((voiceOpen || voiceChatOpen) && window.speechSynthesis) {
         const utterance = new SpeechSynthesisUtterance(result.reply);
-        utterance.rate = Math.max(0.7, Math.min(1.3, Number(design.voiceSpeed || 1) * (design.voicePersonality === "energetic" ? 1.12 : design.voicePersonality === "calm" ? 0.88 : design.voicePersonality === "professional" ? 0.96 : 1)));\n        utterance.pitch = design.voicePersonality === "friendly" ? 1.08 : design.voicePersonality === "calm" ? 0.92 : design.voicePersonality === "energetic" ? 1.15 : design.voicePersonality === "professional" ? 0.98 : 1;
+        utterance.rate = Math.max(0.7, Math.min(1.3, Number(design.voiceSpeed || 1) * (design.voicePersonality === "energetic" ? 1.12 : design.voicePersonality === "calm" ? 0.88 : design.voicePersonality === "professional" ? 0.96 : 1)));
+        utterance.pitch = design.voicePersonality === "friendly" ? 1.08 : design.voicePersonality === "calm" ? 0.92 : design.voicePersonality === "energetic" ? 1.15 : design.voicePersonality === "professional" ? 0.98 : 1;
         const voices = window.speechSynthesis.getVoices();
         const chosenVoice = voices.find(v => design.voiceType === "feminine" ? /female|woman/i.test(v.name) : design.voiceType === "masculine" ? /male|man/i.test(v.name) : false);
         if (chosenVoice) utterance.voice = chosenVoice;
