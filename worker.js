@@ -2,6 +2,58 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (url.pathname === "/api/video") {
+      if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
+      const supabaseUrl = env.VITE_SUPABASE_URL;
+      const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
+      if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
+      const auth = request.headers.get("Authorization") || "";
+      const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+      if (!token) return Response.json({ error: "Please sign in to generate videos." }, { status: 401 });
+      try {
+        const check = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
+        if (!check.ok) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
+        const raw = await request.text();
+        if (raw.length > 20000) return Response.json({ error: "The video request is too large." }, { status: 413 });
+        const body = JSON.parse(raw);
+        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 5000) : "";
+        const duration = Number(body.duration);
+        const aspect = ["16:9", "9:16", "1:1", "4:3"].includes(body.aspect_ratio) ? body.aspect_ratio : "16:9";
+        if (prompt.length < 12) return Response.json({ error: "Please provide a more detailed video prompt." }, { status: 400 });
+        if (![5, 8, 10, 15].includes(duration)) return Response.json({ error: "Choose a supported video duration." }, { status: 400 });
+        if (!env.VIDEO_GENERATION_API_URL || !env.VIDEO_GENERATION_API_KEY) {
+          return Response.json({ error: "The video studio is ready, but no video-generation provider is connected yet. Add VIDEO_GENERATION_API_URL and VIDEO_GENERATION_API_KEY as Cloudflare runtime secrets after choosing a compatible provider." }, { status: 503 });
+        }
+        const providerResponse = await fetch(env.VIDEO_GENERATION_API_URL, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + env.VIDEO_GENERATION_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt, duration, aspect_ratio: aspect,
+            style: String(body.style || "Cinematic").slice(0, 60),
+            image_url: typeof body.image_url === "string" ? body.image_url.slice(0, 2000) : undefined,
+            character: body.character && typeof body.character === "object" ? {
+              name: String(body.character.name || "").slice(0, 100),
+              description: String(body.character.description || "").slice(0, 1000),
+              appearance: String(body.character.appearance || "").slice(0, 1000)
+            } : undefined
+          }),
+          signal: AbortSignal.timeout(25000)
+        });
+        const providerText = await providerResponse.text();
+        let result;
+        try { result = JSON.parse(providerText); } catch { return Response.json({ error: "The video provider returned an unreadable response." }, { status: 502 }); }
+        if (!providerResponse.ok) return Response.json({ error: String(result.error?.message || result.error || "The video provider could not accept this request.").slice(0, 300) }, { status: 502 });
+        return Response.json({
+          id: result.id || result.request_id || null,
+          status: result.status || "submitted",
+          video_url: result.video_url || result.output?.video_url || result.url || null,
+          provider_response: result.status || "Request accepted"
+        });
+      } catch (error) {
+        return Response.json({ error: error?.name === "TimeoutError" ? "The video provider took too long to respond. Please try again." : "The video generation service encountered an error." }, { status: 500 });
+      }
+    }
+
     if (url.pathname === "/api/chat") {
       if (request.method !== "POST") {
         return Response.json({ error: "Method not allowed" }, { status: 405 });
