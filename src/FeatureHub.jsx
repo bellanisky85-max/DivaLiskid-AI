@@ -80,13 +80,13 @@ export default function FeatureHub({ feature, onOpenChat, onOpenPhoneAccess }) {
   </section>;
 
   if (feature === "Phone Verification") return <section className="feature-panel phone-verify-panel">
-    <div className="eyebrow">ACCOUNT SECURITY</div><h1>Phone Verification</h1>
-    <p>Verify a phone number you own. Enter it with the country code, such as +234 for Nigeria. SMS availability and cost depend on the configured verification provider.</p>
+    <div className="eyebrow">ACCOUNT VERIFICATION</div><h1>Phone Verification</h1>
+    <p>Phone verification is optional. You can continue using Google or email sign-in without adding a phone number. If you choose SMS verification, delivery and any charges depend on the configured provider.</p>
     <label htmlFor="phone-number">Phone number</label>
     <input id="phone-number" type="tel" autoComplete="tel" value={phone} onChange={event => setPhone(event.target.value)} placeholder="+2348012345678" />
     {!otpSent ? <button disabled={busy} onClick={sendPhoneOtp}>{busy ? "Requesting code…" : "Send verification code"}</button> : <><label htmlFor="phone-otp">Verification code</label><input id="phone-otp" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={event => setOtp(event.target.value)} placeholder="Enter SMS code" /><button disabled={busy} onClick={verifyPhoneOtp}>{busy ? "Verifying…" : "Verify phone number"}</button></>}
     {notice && <p className="phone-notice" role="status">{notice}</p>}
-    <small>Requires Supabase Phone Auth and an SMS provider to be enabled by the app administrator. Never share your OTP with anyone.</small>
+    <small>Requires Supabase Phone Auth and an SMS provider. SMS cannot be guaranteed free or unlimited. Never share your one-time code with anyone.</small>
   </section>;
 
   if (!selected) return <section className="feature-panel"><div className="eyebrow">DIVALISKID WORKSPACE</div><h1>{feature}</h1><p>This tool is being organized in the Feature Center. Open AI Chat to work on a plan or ask DivaLiskid AI for help.</p><button onClick={() => onOpenChat(feature)}>Continue in AI Chat</button></section>;
