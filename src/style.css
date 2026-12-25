@@ -670,3 +670,91 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
 .voice-control.active{border-color:#7aebbd66;background:#174438;color:#8af0c5}.voice-control-stop{background:#242c43}.voice-control-end{background:#42243a;border-color:#a44f7766}.voice-control-end>span{font-size:25px}
 .voice-chat-footnote{max-width:340px;color:#7f8baa;font-size:9px;line-height:1.55}
 @media(max-width:520px){.voice-chat-backdrop{padding:12px}.voice-chat-card{border-radius:22px;max-height:calc(100dvh - 24px)}.voice-chat-content{padding:19px 17px 17px}.advanced-voice-orb{width:150px;height:150px;margin:19px 0 14px}.advanced-voice-orb-inner{width:105px;height:105px}.voice-chat-header{height:60px;padding:0 16px}}
+
+
+/* ChatGPT Premium composer — Light theme, preserving all existing chat actions. */
+.chat-page .composer-premium{
+  align-items:center;
+  gap:10px;
+  min-height:68px;
+  padding:11px 12px;
+  border:1px solid #e1e3e8;
+  border-radius:26px;
+  background:#fff;
+  box-shadow:0 3px 14px rgba(20,24,35,.07);
+  transition:border-color .18s,box-shadow .18s;
+}
+.chat-page .composer-premium:focus-within{
+  border-color:#b9bdc6;
+  box-shadow:0 4px 18px rgba(20,24,35,.09);
+}
+.chat-page .composer-premium textarea{
+  align-self:center;
+  min-height:26px;
+  max-height:180px;
+  padding:5px 2px;
+  color:#202123;
+  font-size:14px;
+  line-height:1.55;
+  resize:none;
+}
+.chat-page .composer-premium textarea::placeholder{color:#777b84}
+.chat-page .composer-premium .attach-button{
+  width:38px;height:38px;flex:0 0 38px;
+  border:1px solid #e7e8eb;border-radius:50%;
+  background:#f5f6f7;color:#30343b;
+  font-size:21px;transition:background .15s,transform .15s;
+}
+.chat-page .composer-premium .attach-button:hover{background:#e9ebef;transform:translateY(-1px)}
+.chat-page .composer-premium .attach-label{display:none}
+.chat-page .composer-premium .voice-tools{align-items:center;gap:5px}
+.chat-page .composer-premium .voice-tool-recorder,
+.chat-page .composer-premium .voice-tool-notes,
+.chat-page .composer-premium .voice-tool-live{
+  width:35px;height:35px;flex:0 0 35px;
+  border:1px solid #e8e9ed;border-radius:50%;
+  background:#f5f6f8;color:#343943;
+  box-shadow:none;
+}
+.chat-page .composer-premium .voice-tool-recorder:hover,
+.chat-page .composer-premium .voice-tool-notes:hover,
+.chat-page .composer-premium .voice-tool-live:hover{background:#e9ebef}
+.chat-page .composer-premium .voice-tool-recorder svg,
+.chat-page .composer-premium .voice-tool-notes svg,
+.chat-page .composer-premium .voice-tool-live svg{stroke:currentColor}
+.chat-page .composer-premium .send-button{
+  width:40px;height:40px;flex:0 0 40px;
+  border-radius:50%;background:#202123;color:#fff;
+  font-size:22px;box-shadow:none;
+}
+.chat-page .composer-premium .send-button:hover{background:#383a40}
+.chat-page .composer-premium .send-button:disabled{background:#e7e8eb;color:#8b8e96;opacity:1}
+.composer-tool-row{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:9px 4px 1px;
+}
+.composer-tool-row button{
+  display:inline-flex;align-items:center;gap:6px;
+  min-height:32px;padding:6px 11px;
+  border:1px solid #e5e6e9;border-radius:18px;
+  background:#fff;color:#454953;
+  font-size:11px;font-weight:600;
+  transition:background .15s,border-color .15s;
+}
+.composer-tool-row button:hover{background:#f3f4f6;border-color:#cfd2d8}
+.composer-tool-row button:first-child{margin-left:2px}
+@media(max-width:520px){
+  .chat-page .composer-premium{gap:5px;min-height:60px;padding:7px 8px;border-radius:23px}
+  .chat-page .composer-premium .attach-button{width:32px;height:32px;flex-basis:32px}
+  .chat-page .composer-premium .voice-tools{gap:2px}
+  .chat-page .composer-premium .voice-tool-recorder,
+  .chat-page .composer-premium .voice-tool-notes,
+  .chat-page .composer-premium .voice-tool-live{width:29px;height:29px;flex-basis:29px}
+  .chat-page .composer-premium .voice-tool-recorder svg,
+  .chat-page .composer-premium .voice-tool-notes svg,
+  .chat-page .composer-premium .voice-tool-live svg{width:15px;height:15px}
+  .chat-page .composer-premium .send-button{width:34px;height:34px;flex-basis:34px}
+  .chat-page .composer-premium textarea{font-size:13px}
+  .composer-tool-row{gap:6px;padding:7px 2px 0}
+  .composer-tool-row button{min-height:29px;padding:5px 9px;font-size:10px}
+}
