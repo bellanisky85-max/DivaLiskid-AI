@@ -37,7 +37,33 @@ const groups = [
   ]}
 ];
 
-const starter = {
+
+const featureActions = {
+  "AI Agents": ["Design a specialist AI agent", "Improve this agent's instructions", "Create an agent workflow"],
+  "Power Research": ["Build a research plan", "Compare evidence and sources", "Write a structured research report"],
+  "Coding": ["Write code for this task", "Debug this code", "Explain this code step by step"],
+  "Coding & App Builder": ["Design the app architecture", "Generate the project files", "Review and improve this app"],
+  "Creative Studio": ["Develop creative concepts", "Create a design brief", "Plan a brand identity"],
+  "Project Studio": ["Create project milestones", "Turn this into a task plan", "Review project progress"],
+  "Translation": ["Translate this text", "Explain translation choices", "Localize this for the target audience"],
+  "AI Image Studio": ["Write a detailed image-generation prompt", "Create an image editing brief", "Develop three visual directions"],
+  "AI Video Studio": ["Create a video storyboard", "Write a scene-by-scene video prompt", "Create a character and shot plan"],
+  "Audio Studio": ["Write a voiceover script", "Create an audio production brief", "Plan an audio edit"],
+  "Audio & Music Studio": ["Create an original music brief", "Write lyrics or a spoken-word script", "Plan sound design"],
+  "Creative Writing": ["Write a first draft", "Improve this writing", "Create an outline"],
+  "Documents": ["Draft this document", "Summarize these notes", "Rewrite this professionally"],
+  "Documents & PDF": ["Summarize this document", "Extract key points and action items", "Create a document outline"],
+  "Learning Studio": ["Create a lesson", "Make a study plan", "Quiz me on this topic"],
+  "AI Memory": ["Organize this project context", "Turn these notes into reusable instructions", "Review this memory note"],
+  "Marketplace": ["Draft a product listing", "Create a seller checklist", "Plan a marketplace launch"],
+  "Finance & Wallet": ["Explain this finance concept", "Build a personal budget template", "Review this transaction plan"],
+  "Publishing": ["Draft a publication", "Create a content calendar", "Adapt this for another platform"],
+  "Publishing Studio": ["Write a publishing-ready post", "Build a publishing calendar", "Create release notes"],
+  "Phone Assistant": ["Plan an Android assistant command", "Create a voice-command workflow", "Explain Android assistant setup"],
+  "Android App Awareness": ["Design an app-awareness permission flow", "Plan an app-usage summary", "Review privacy controls"],
+  "Screen Activity": ["Design a screen-session workflow", "Create a visible recording-session checklist", "Plan session access and audit controls"]
+};
+\nconst starter = {
   "AI Agents": ["Agent name", "Instructions and responsibilities"],
   "Power Research": ["Research question", "Scope, questions and source requirements"],
   "Coding": ["Code project", "Describe the code task, language and expected result"],
@@ -140,9 +166,10 @@ export default function FeatureSuite({ feature, onOpenChat }) {
       {active === "Translation" && <div className="suite-language-row"><label>From<select value={language} onChange={e=>setLanguage(e.target.value)}>{["English","French","Spanish","Arabic","Hausa","Yoruba","Igbo","Portuguese","Chinese","Auto-detect"].map(x=><option key={x}>{x}</option>)}</select></label><label>To<select value={targetLanguage} onChange={e=>setTargetLanguage(e.target.value)}>{["English","French","Spanish","Arabic","Hausa","Yoruba","Igbo","Portuguese","Chinese"].map(x=><option key={x}>{x}</option>)}</select></label></div>}
       <label className="suite-label">{prompts[0]}<input value={title} onChange={e=>setTitle(e.target.value)} placeholder={prompts[0]}/></label>
       <label className="suite-label">{prompts[1]}<textarea rows={7} value={details} onChange={e=>setDetails(e.target.value)} placeholder={prompts[1]}/></label>
-      {active === "Translation" && <p className="suite-note">Translation direction: {language} → {targetLanguage}. Actual translation will be enabled when the language engine is connected.</p>}
+      {active === "Translation" && <p className="suite-note">Translation direction: {language} → {targetLanguage}. The AI chat can already help translate text; choose an action below to run it.</p>}
+      <div className="suite-action-library"><h3>What would you like to do?</h3><div className="suite-action-grid">{(featureActions[active] || ["Create a plan", "Improve this draft", "Explain the next steps"]).map(action => <button key={action} onClick={() => onOpenChat?.(active + " — " + action + ".\\n\\n" + (active === "Translation" ? "Translate from " + language + " to " + targetLanguage + ".\\n" : "") + prompts[0] + ": " + title + "\\n" + prompts[1] + ": " + details)}>{action} <span>→</span></button>)}</div></div>
       {isPhone && <div className="suite-note"><strong>Android permission stage</strong><p>Phone assistant, app awareness and screen activity will use Android's explicit permission screens, visible session indicators and user-controlled stop controls. This web workspace does not access other apps or record the screen.</p>{active === "Phone Assistant" && <p>Wake phrase: <strong>Hey DivaLiskid</strong><br/>Spoken response: <strong>I'm DivaLiskid AI. What can I do for you?</strong></p>}</div>}
-      <div className="suite-actions"><button onClick={saveDraft}>Save workspace draft</button><button className="suite-secondary" onClick={()=>onOpenChat?.("Help me plan the " + active + " feature: " + details)}>Continue in AI Chat</button></div>
+      <div className="suite-actions"><button onClick={saveDraft}>Save workspace draft</button><button className="suite-secondary" onClick={()=>onOpenChat?.(active + " workspace\\n" + prompts[0] + ": " + title + "\\n" + prompts[1] + ": " + details + "\\nHelp me complete this task step by step.")}>Work on this in AI Chat</button></div>
       {notice && <p className="suite-notice" role="status">{notice}</p>}
       <div className="suite-saved"><h2>Recent drafts for {active}</h2>{saved.filter(item=>item.feature===active).length===0?<span className="suite-empty">No drafts for this workspace yet.</span>:saved.filter(item=>item.feature===active).map(item=><div className="suite-draft" key={item.id}><div><strong>{item.title}</strong><small>{new Date(item.createdAt).toLocaleString()}</small><p>{item.details}</p></div><button onClick={()=>removeDraft(item.id)}>Delete</button></div>)}</div>
     </div>}
