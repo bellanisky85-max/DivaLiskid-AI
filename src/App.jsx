@@ -6,6 +6,7 @@ import Auth from "./Auth.jsx";
 import Browser from "./Browser.jsx";
 import AdminDashboard from "./AdminDashboard.jsx";
 import FeatureHub from "./FeatureHub.jsx";
+import VideoStudio from "./VideoStudio.jsx";
 import PhoneAccess from "./PhoneAccess.jsx";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import mammoth from "mammoth/mammoth.browser";
@@ -27,10 +28,9 @@ const tools = [
   { name: "Audio Studio", icon: "♫", group: "CREATE" },
   { name: "Browser", icon: "◎", group: "EXPLORE" },
   { name: "Feature Center", icon: "▦", group: "EXPLORE" },
-  { name: "Phone Verification", icon: "▣", group: "PHONE & SAFETY" },
-  { name: "Phone Assistant", icon: "⌁", group: "PHONE & SAFETY" },
-  { name: "Phone Access", icon: "▣", group: "PHONE & SAFETY" },
-  { name: "Scam Protection", icon: "◇", group: "PHONE & SAFETY" },
+  { name: "Phone Verification", icon: "▣", group: "PHONE" },
+  { name: "Phone Assistant", icon: "⌁", group: "PHONE" },
+  { name: "Phone Access", icon: "▣", group: "PHONE" },
   { name: "Documents", icon: "▤", group: "TOOLS" },
   { name: "AI Memory", icon: "◉", group: "TOOLS" },
   { name: "Marketplace", icon: "⌂", group: "BUSINESS" },
@@ -233,11 +233,12 @@ function App() {
 
         {page === "Chat & Style Studio" && <DesignStudio design={design} onApply={(nextDesign) => { setDesign(nextDesign); setPage("AI Chat"); setSidebarOpen(false); }}/>}
         {page === "Browser" && <Browser/>}
+        {page === "AI Video Studio" && <VideoStudio/>}
         {page === "Phone Access" && <PhoneAccess/>}
         {page === "Wallet" && <Wallet/>}
         {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard design={design}/>}
         {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Phone Verification")}>Verify phone number</button><button className="secondary-feature-button" onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
-        {page !== "AI Chat" && page !== "Dashboard" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && page !== "Phone Access" && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }} onOpenPhoneAccess={() => { setPage("Phone Access"); setSidebarOpen(false); }}/>} 
+        {page !== "AI Chat" && page !== "Dashboard" && page !== "AI Video Studio" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && page !== "Phone Access" && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }} onOpenPhoneAccess={() => { setPage("Phone Access"); setSidebarOpen(false); }}/>} 
       </main>
     </div>
 
