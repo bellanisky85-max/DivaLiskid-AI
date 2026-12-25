@@ -4,7 +4,9 @@ import "./feature-suite.css";
 const groups = [
   { title: "AI workspace", icon: "✳", items: [
     ["AI Agents","Create named agents with instructions, goals and reusable project context."],
+    ["Creative Studio","Organize creative concepts, design briefs and content projects."],
     ["Power Research","Plan investigations, collect sources and organize findings into reports."],
+    ["Coding","Write, explain, debug and organize code projects."],
     ["Coding & App Builder","Plan apps, websites and code projects with file and task workspaces."],
     ["Project Studio","Keep project briefs, milestones, decisions and working notes together."],
     ["Translation","Prepare text for translation and choose source and target languages."]
@@ -12,11 +14,13 @@ const groups = [
   { title: "Creative studio", icon: "✧", items: [
     ["AI Image Studio","Prepare image concepts, prompts, styles, references and editing briefs."],
     ["Audio & Music Studio","Prepare music, sound, voiceover and audio-editing projects."],
+    ["Audio Studio","Organize voice, sound and audio editing briefs."],
     ["AI Video Studio","Create video briefs, character profiles, storyboards and generation projects."],
     ["Creative Writing","Draft stories, scripts, captions, articles and other creative work."]
   ]},
   { title: "Knowledge & files", icon: "▤", items: [
     ["Documents & PDF","Organize document projects, PDF tasks, summaries and file notes."],
+    ["Documents","Organize documents, file tasks and PDF work."],
     ["Learning Studio","Create learning plans, lessons, practice questions and study notes."],
     ["AI Memory","Manage saved preferences, project context and memory notes."]
   ]},
@@ -35,6 +39,11 @@ const groups = [
 const starter = {
   "AI Agents": ["Agent name", "Instructions and responsibilities"],
   "Power Research": ["Research question", "Scope, questions and source requirements"],
+  "Coding": ["Code project", "Describe the code task, language and expected result"],
+  "Creative Studio": ["Creative project", "Describe the concept, audience and visual direction"],
+  "Audio Studio": ["Audio project", "Describe the sound, voice or editing brief"],
+  "Documents": ["Document task", "Describe the document or PDF work"],
+  "Publishing": ["Publication title", "Draft content, platform and publishing notes"],
   "Coding & App Builder": ["Project name", "What should the app or code do?"],
   "Project Studio": ["Project name", "Project brief, goals and milestones"],
   "Translation": ["Text to translate", "Translation notes or context"],
