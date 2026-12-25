@@ -62,7 +62,7 @@ const tools = [
 const suitePages = ["Feature Center","AI Agents","Coding & App Builder","Project Studio","Translation","Learning Studio","Creative Writing","Audio & Music Studio","Documents & PDF","Publishing Studio","Android App Awareness","Screen Activity","AI Image Studio","AI Memory","Marketplace","Finance & Wallet","Power Research","Coding","Creative Studio","Audio Studio","Documents","Publishing","Phone Assistant"];
 
 function App() {
-  const [page, setPage] = useState("AI Chat");
+  const [page, setPage] = useState("Dashboard");
   const [design, setDesign] = useState(() => { try { return { theme:"light", accent:"black", layout:"modern", spacing:"comfortable", sidebar:"chatgpt", chatWidth:"wide", chatBackground:"white", bubbleStyle:"chatgpt", adminLayout:"sidebar", voicePersonality:"friendly", voiceType:"neutral", voiceEngine:"natural", voiceSpeed:1, voiceColor:"purple", ...JSON.parse(localStorage.getItem("divaliskid-design") || "{}") }; } catch { return { theme:"light", accent:"black", layout:"modern", spacing:"comfortable", sidebar:"chatgpt", chatWidth:"wide", chatBackground:"white", bubbleStyle:"chatgpt", adminLayout:"sidebar", voicePersonality:"friendly", voiceType:"neutral", voiceEngine:"natural", voiceSpeed:1, voiceColor:"purple" }; } });
   useEffect(() => { localStorage.setItem("divaliskid-design", JSON.stringify(design)); }, [design]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -279,7 +279,7 @@ function App() {
 
   return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111", "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed"}}>
     <aside data-sidebar-style={design.sidebar} className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
-      <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Back" title="Back"><span aria-hidden="true">←</span><span>Back</span></button></div>
+      <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("Dashboard"); setSidebarOpen(false); }} aria-label="Home" title="Home"><span aria-hidden="true">⌂</span><span>Home · All features</span></button></div>
       <button className="new-chat" onClick={startNewChat}>＋ <span>New chat</span></button>
       <div className="sidebar-history">
         <div className="nav-label">RECENT CONVERSATIONS</div>
@@ -301,10 +301,12 @@ function App() {
         <div className="topbar-brand"><span className="brand-mark">D</span><span>DivaLiskid AI</span></div>
       </header>
 
-      <main className={page === "Browser" ? "page-main browser-page" : (page === "AI Chat" || page === "Dashboard") ? "page-main chat-page" : "page-main"}>
+      <main className={page === "Browser" ? "page-main browser-page" : page === "AI Chat" ? "page-main chat-page" : "page-main"}>
 
 
-        {(page === "AI Chat" || page === "Dashboard") && <section className={"chat-workspace chat-width-" + design.chatWidth + " chat-bg-" + design.chatBackground + " chat-bubble-" + design.bubbleStyle}>
+        {page === "Dashboard" && <section className="dashboard"><div className="dashboard-welcome"><div className="eyebrow">DIVALISKID AI · ALL-IN-ONE WORKSPACE</div><h1>Everything you need, in one place.</h1><p>Open any DivaLiskid AI feature directly from here. Your chat, creative tools, research, coding, documents, browser and phone workspaces are all listed below.</p></div><div className="dashboard-grid">{tools.map(item => <button className="tool-card" key={item.name} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="tool-card-icon">{item.icon}</span><strong>{item.name}</strong><span>{item.group}</span><i>Open feature →</i></button>)}</div><div className="dashboard-note"><span>✳</span> Some specialist features still need their provider connection or Android setup before their full capabilities can run.</div></section>}
+
+        {page === "AI Chat" && <section className={"chat-workspace chat-width-" + design.chatWidth + " chat-bg-" + design.chatBackground + " chat-bubble-" + design.bubbleStyle}>
           <div className="messages">
             {messages.length === 0 && <div className="welcome-prompt"><span className="welcome-mark">✳</span><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p><div className="suggestion-row"><button onClick={() => setMessage("Help me research this topic: ")}>⌕ Research a topic</button><button onClick={() => setMessage("Help me write some code for: ")}>⌘ Write code</button></div></div>}
             {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p></div></div>)}
