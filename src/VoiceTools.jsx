@@ -101,16 +101,15 @@ export default function VoiceTools({ onSendToAI, onLiveVoice }) {
 
   return <div className="voice-tools">
     <button type="button" className="voice-tool-recorder" title="Record a voice message" aria-label="Record a voice message" onClick={() => openRecorder("recorder")}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg></button>
-    <button type="button" className="voice-tool-notes" title="Record a voice note for AI" aria-label="Record a voice note for AI" onClick={() => openRecorder("notes")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg></button>
     <button type="button" className="voice-tool-live" title="Start live AI voice chat" aria-label="Start live AI voice chat" onClick={onLiveVoice}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l2-5 4 10 3-8 2 6 2-3h3"/></svg></button>
     {panel && <div className="voice-inline-recorder" role="group" aria-label="Voice message recorder">
       <span className={"voice-level-line" + (recording ? " is-recording" : "")}><i/><i/><i/><i/><i/><i/><i/><i/></span>
       {recording
-        ? <button type="button" className="voice-stop" onClick={stopRecording} aria-label="Stop recording">■</button>
-        : <button type="button" className="voice-record" onClick={startRecording} aria-label="Start recording">●</button>}
-      {transcript && !recording && <button type="button" className="voice-send" onClick={sendTranscript} disabled={sending}>{sending ? "…" : "Send"}</button>}
+        ? <button type="button" className="voice-stop" onClick={stopRecording} aria-label="Stop recording">■ Stop</button>
+        : <button type="button" className="voice-record" onClick={startRecording} aria-label="Start recording">● Start recording</button>}
+      {!recording && transcript && <button type="button" className="voice-send" onClick={sendTranscript} disabled={sending}>{sending ? "Sending…" : "Send to chat"}</button>}
       <button type="button" className="voice-dismiss" onClick={() => { if (recording) stopRecording(); setPanel(""); }} aria-label="Close recorder">×</button>
-      {status && <span className="voice-inline-status" role="status">{status}</span>}
+      {status && <span className="voice-inline-status" role="status">{status}</span>}{!recording && !transcript && status.startsWith("Stopped") && <span className="voice-inline-status">No transcript to send. Try recording again.</span>}
     </div>}
   </div>;
 }
