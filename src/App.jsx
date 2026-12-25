@@ -267,7 +267,7 @@ function App() {
   if (authChecking) return <div className="auth-loading"><span className="brand-mark">D</span><strong>DivaLiskid AI</strong><span>Loading your workspace…</span></div>;
   if (!session) return <Auth onLogin={setSession} />;
   const isAdmin = session.user.app_metadata?.role === "admin";
-  const canViewAdmin = isAdmin || session.user.email === "bellanisky@gmail.com";
+  const canViewAdmin = isAdmin;
 
   return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111", "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed"}}>
     <aside data-sidebar-style={design.sidebar} className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
