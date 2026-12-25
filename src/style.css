@@ -405,3 +405,60 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
 .preview-dark .preview-ai{background:#292929}
 .preview-dark .preview-input{border-color:#555;color:#ddd}
 @media(max-width:800px){.design-studio-grid{grid-template-columns:1fr}.design-live-preview{position:static}.preview-app{min-height:300px}}
+
+
+/* Applied Chat & Style settings on the real workspace */
+.app-shell .app-topbar,.app-shell .composer-area{transition:background .18s,color .18s}
+.app-shell .side-nav button.selected{border-left-color:var(--design-accent);background:color-mix(in srgb,var(--design-accent) 10%,transparent)}
+.app-shell .send-button{background:var(--design-accent);color:#fff}
+.app-shell .voice-tool-live{background:color-mix(in srgb,var(--design-voice-color) 13%,white);color:var(--design-voice-color)}
+.app-shell[data-voice-color="black"] .voice-tool-live{background:#ededed;color:#111}
+.app-shell[data-voice-color="blue"] .voice-tool-live{background:#e5f0ff;color:#1769d2}
+.app-shell[data-voice-color="purple"] .voice-tool-live{background:#eee7ff;color:#7545d8}
+.design-theme-light .app-content,.design-theme-light .page-main,.design-theme-light .chat-workspace{background:#fff;color:#171717}
+.design-theme-light .app-topbar{background:#fff;color:#171717;border-bottom-color:#e8e8e8}
+.design-theme-light .sidebar{background:#f7f7f8;color:#171717;border-right-color:#e5e5e5}
+.design-theme-light .sidebar .side-nav button{color:#353535}
+.design-theme-light .sidebar .side-nav button.selected{background:#e9e9eb;color:#111}
+.design-theme-light .sidebar .nav-label{color:#777}
+.design-theme-light .sidebar .new-chat{background:#fff;color:#171717;border-color:#ddd}
+.design-theme-light .sidebar .user-email{color:#555}
+.design-theme-light .composer-area{background:#fff}
+.design-theme-light .composer{background:#fff;border-color:#d8d8d8;box-shadow:0 3px 14px #0000000d}
+.design-theme-light .composer textarea{color:#171717}
+.design-theme-light .composer textarea::placeholder{color:#777}
+.design-theme-light .welcome-prompt h2,.design-theme-light .welcome-prompt p,.design-theme-light .message-body p{color:#222}
+.design-theme-light .message-body strong{color:#333}
+.design-theme-light .user-message{background:#f0f0f0;border-color:#e5e5e5}
+.design-theme-light .suggestion-row button{background:#fff;color:#333;border-color:#ddd}
+.design-theme-dark .sidebar .new-chat{background:#242424;color:#fff}
+.design-layout-minimal .sidebar{width:220px;flex-basis:220px}
+.design-layout-immersive .app-topbar{height:44px;flex-basis:44px}
+.design-spacing-compact .page-main{padding:14px}
+.design-spacing-compact .chat-workspace{padding-left:12px;padding-right:12px}
+.design-spacing-comfortable .chat-workspace{padding-left:26px;padding-right:26px}
+.chat-bg-white{background:#fff}
+.chat-bg-grey{background:#f3f4f6}
+.chat-bg-warm{background:#fbf8f2}
+.chat-bg-dark{background:#202124}
+.chat-bg-dark .composer-area{background:#202124}
+.chat-bg-dark .composer{background:#303036;border-color:#555}
+.chat-bg-dark .composer textarea{color:#fff}
+.chat-bg-dark .message-body strong{color:#eee}
+.chat-bg-dark .user-message{background:#343434;border-color:#484848}
+.chat-bg-dark .suggestion-row button{background:#303036;color:#eee;border-color:#555}
+.chat-bubble-rounded .user-message{border-radius:24px}
+.chat-bubble-classic .user-message{border-radius:6px}
+.chat-bubble-minimal .user-message{background:transparent;border-color:transparent;border-bottom:1px solid #ddd;border-radius:0}
+.sidebar[data-sidebar-style="wide"]{width:300px;flex-basis:300px}
+.sidebar[data-sidebar-style="minimal"]{width:78px;flex-basis:78px;padding-left:8px;padding-right:8px}
+.sidebar[data-sidebar-style="minimal"] .new-chat{justify-content:center;font-size:0;padding:11px 4px}
+.sidebar[data-sidebar-style="minimal"] .new-chat span,.sidebar[data-sidebar-style="minimal"] .nav-label,.sidebar[data-sidebar-style="minimal"] .side-nav button:not(.selected){font-size:0}
+.sidebar[data-sidebar-style="minimal"] .side-nav button{justify-content:center;padding:10px 3px}
+.sidebar[data-sidebar-style="minimal"] .side-nav button .nav-icon{font-size:17px}
+.sidebar[data-sidebar-style="minimal"] .user-email{display:none}
+@media(max-width:760px){
+  .sidebar[data-sidebar-style="minimal"]{width:min(290px,86vw);flex-basis:min(290px,86vw)}
+  .sidebar[data-sidebar-style="minimal"] .nav-label,.sidebar[data-sidebar-style="minimal"] .new-chat span,.sidebar[data-sidebar-style="minimal"] .side-nav button:not(.selected){font-size:10px}
+  .sidebar[data-sidebar-style="minimal"] .side-nav button{justify-content:flex-start}
+}
