@@ -20,37 +20,44 @@ import { supabase } from "./supabase.js";
 const BUCKET = "user-attachments";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const tools = [
-  { name: "AI Chat", icon: "✳", group: "WORKSPACE" },
-  { name: "Power Research", icon: "⌕", group: "WORKSPACE" },
-  { name: "Coding", icon: "⌘", group: "WORKSPACE" },
-  { name: "Creative Studio", icon: "✧", group: "CREATE" },
-  { name: "AI Video Studio", icon: "▶", group: "CREATE" },
+  { name: "AI Chat", icon: "✳", group: "CHAT" },
+
+  { name: "Power Research", icon: "⌕", group: "EXPLORE AI" },
+  { name: "AI Agents", icon: "✳", group: "EXPLORE AI" },
+  { name: "AI Memory", icon: "◉", group: "EXPLORE AI" },
+  { name: "Web Search", icon: "⌕", group: "EXPLORE AI" },
+  { name: "Feature Center", icon: "▦", group: "EXPLORE AI" },
+
   { name: "AI Image Studio", icon: "▧", group: "CREATE" },
+  { name: "AI Video Studio", icon: "▶", group: "CREATE" },
+  { name: "Creative Studio", icon: "✧", group: "CREATE" },
   { name: "Audio Studio", icon: "♫", group: "CREATE" },
-  { name: "Browser", icon: "◎", group: "EXPLORE" },
-  { name: "Feature Center", icon: "▦", group: "EXPLORE" },
-  { name: "Phone Verification", icon: "▣", group: "PHONE" },
-  { name: "Phone Assistant", icon: "⌁", group: "PHONE" },
-  { name: "Phone Access", icon: "▣", group: "PHONE" },
-  { name: "Documents", icon: "▤", group: "TOOLS" },
-  { name: "AI Memory", icon: "◉", group: "TOOLS" },
-  { name: "Marketplace", icon: "⌂", group: "BUSINESS" },
-  { name: "Finance & Wallet", icon: "◈", group: "BUSINESS" },
-  { name: "Publishing", icon: "⇧", group: "BUSINESS" },
-  { name: "Wallet", icon: "◈", group: "ACCOUNT" },
-  { name: "My Account", icon: "●", group: "ACCOUNT" },
-  { name: "Settings", icon: "⚙", group: "ACCOUNT" },
-  { name: "AI Agents", icon: "✳", group: "WORKSPACE" },
-  { name: "Coding & App Builder", icon: "⌘", group: "WORKSPACE" },
-  { name: "Project Studio", icon: "▣", group: "WORKSPACE" },
-  { name: "Translation", icon: "文", group: "TOOLS" },
-  { name: "Learning Studio", icon: "▤", group: "TOOLS" },
-  { name: "Creative Writing", icon: "✎", group: "CREATE" },
   { name: "Audio & Music Studio", icon: "♫", group: "CREATE" },
-  { name: "Documents & PDF", icon: "▤", group: "TOOLS" },
-  { name: "Publishing Studio", icon: "⇧", group: "BUSINESS" },
-  { name: "Android App Awareness", icon: "◉", group: "PHONE" },
-  { name: "Screen Activity", icon: "▣", group: "PHONE" }
+  { name: "Creative Writing", icon: "✎", group: "CREATE" },
+
+  { name: "Coding", icon: "⌘", group: "BUILD" },
+  { name: "Coding & App Builder", icon: "⌘", group: "BUILD" },
+  { name: "Project Studio", icon: "▣", group: "BUILD" },
+
+  { name: "Documents", icon: "▤", group: "WORK" },
+  { name: "Documents & PDF", icon: "▤", group: "WORK" },
+  { name: "Translation", icon: "文", group: "WORK" },
+  { name: "Learning Studio", icon: "▤", group: "WORK" },
+
+  { name: "Browser", icon: "◎", group: "CONNECT" },
+  { name: "Phone Assistant", icon: "⌁", group: "CONNECT" },
+  { name: "Phone Verification", icon: "▣", group: "CONNECT" },
+  { name: "Phone Access", icon: "▣", group: "CONNECT" },
+  { name: "Android App Awareness", icon: "◉", group: "CONNECT" },
+  { name: "Screen Activity", icon: "▣", group: "CONNECT" },
+
+  { name: "Marketplace", icon: "⌂", group: "MORE SERVICES" },
+  { name: "Finance & Wallet", icon: "◈", group: "MORE SERVICES" },
+  { name: "Publishing", icon: "⇧", group: "MORE SERVICES" },
+  { name: "Publishing Studio", icon: "⇧", group: "MORE SERVICES" },
+  { name: "Wallet", icon: "◈", group: "MORE SERVICES" },
+  { name: "My Account", icon: "●", group: "MORE SERVICES" },
+  { name: "Settings", icon: "⚙", group: "MORE SERVICES" }
 ];
 const suitePages = ["Feature Center","AI Agents","Coding & App Builder","Project Studio","Translation","Learning Studio","Creative Writing","Audio & Music Studio","Documents & PDF","Publishing Studio","Android App Awareness","Screen Activity","AI Image Studio","AI Memory","Marketplace","Finance & Wallet","Power Research","Coding","Creative Studio","Audio Studio","Documents","Publishing","Phone Assistant"];
 
@@ -272,7 +279,7 @@ function App() {
       <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Back" title="Back"><span aria-hidden="true">←</span><span>Back</span></button></div>
       <button className="new-chat" onClick={startNewChat}>＋ <span>New chat</span></button>
       <div className="sidebar-history">
-        <div className="nav-label">RECENT CHATS</div>
+        <div className="nav-label">RECENT CONVERSATIONS</div>
         {historyLoading && <div className="history-empty">Loading saved chats…</div>}
         {!historyLoading && conversations.length === 0 && <div className="history-empty">Your saved conversations will appear here.</div>}
         {conversations.map(item => <button key={item.id} className={conversationId === item.id ? "history-item selected" : "history-item"} onClick={() => openSavedConversation(item)} title={item.title}>{item.title}</button>)}
