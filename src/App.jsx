@@ -237,7 +237,7 @@ function App() {
         {page === "Wallet" && <Wallet/>}
         {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard design={design}/>}
         {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Phone Verification")}>Verify phone number</button><button className="secondary-feature-button" onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
-        {page !== "AI Chat" && page !== "Dashboard" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }}/>} 
+        {page !== "AI Chat" && page !== "Dashboard" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && page !== "Phone Access" && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }} onOpenPhoneAccess={() => { setPage("Phone Access"); setSidebarOpen(false); }}/>} 
       </main>
     </div>
 
