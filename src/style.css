@@ -609,3 +609,21 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
 .history-item{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:#bdbdc6;text-align:left;font-size:11px}
 .history-item:hover,.history-item.selected{background:#303036;color:#fff}
 .history-empty{padding:7px 10px;color:#85858e;font-size:10px;line-height:1.5}
+
+
+/* Full-height mobile chat: keep messages scrollable and composer anchored at the bottom. */
+.app-shell,.app-content{height:100dvh;min-height:0;overflow:hidden}
+.sidebar{overflow-y:auto;overscroll-behavior:contain}
+.sidebar-user{position:sticky;bottom:0;z-index:4;background:inherit;flex-shrink:0}
+.page-main.chat-page{display:flex;flex-direction:column;min-height:0;min-width:0;height:100%;padding:0;overflow:hidden}
+.chat-page .chat-workspace{height:100%;min-height:0;flex:1;width:100%;max-width:none;margin:0;display:flex;flex-direction:column}
+.chat-page .messages{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.chat-page .composer-area{flex:0 0 auto;margin-top:auto;padding:8px 0 calc(8px + env(safe-area-inset-bottom));}
+.chat-page .composer{width:100%;align-items:flex-end}
+.chat-page .composer textarea{height:24px;min-height:24px;max-height:180px;resize:none;overflow-y:auto;line-height:1.5}
+.chat-page .composer-hint:not(:empty){margin-top:5px}
+@media(max-width:760px){
+  .page-main.chat-page{padding:0}
+  .chat-page .chat-workspace{padding-left:8px;padding-right:8px}
+  .chat-page .composer-area{padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+}
