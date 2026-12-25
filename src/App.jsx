@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import VoiceTools from "./VoiceTools.jsx";
+import DesignStudio from "./DesignStudio.jsx";
 import Wallet from "./Wallet.jsx";
 import Auth from "./Auth.jsx";
 import Browser from "./Browser.jsx";
@@ -16,6 +17,7 @@ const BUCKET = "user-attachments";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const tools = [
   { name: "AI Chat", icon: "✳", group: "WORKSPACE" },
+  { name: "Chat & Style Studio", icon: "⚙", group: "PERSONALIZE" },
   { name: "Power Research", icon: "⌕", group: "WORKSPACE" },
   { name: "Coding", icon: "⌘", group: "WORKSPACE" },
   { name: "Creative Studio", icon: "✧", group: "CREATE" },
@@ -38,6 +40,8 @@ const tools = [
 
 function App() {
   const [page, setPage] = useState("AI Chat");
+  const [design, setDesign] = useState(() => { try { return { theme:"light", accent:"black", layout:"modern", spacing:"comfortable", sidebar:"chatgpt", chatWidth:"wide", chatBackground:"white", bubbleStyle:"chatgpt", adminLayout:"sidebar", voicePersonality:"friendly", voiceType:"neutral", voiceEngine:"natural", voiceSpeed:1, voiceColor:"purple", ...JSON.parse(localStorage.getItem("divaliskid-design") || "{}") }; } catch { return { theme:"light", accent:"black", layout:"modern", spacing:"comfortable", sidebar:"chatgpt", chatWidth:"wide", chatBackground:"white", bubbleStyle:"chatgpt", adminLayout:"sidebar", voicePersonality:"friendly", voiceType:"neutral", voiceEngine:"natural", voiceSpeed:1, voiceColor:"purple" }; } });
+  useEffect(() => { localStorage.setItem("divaliskid-design", JSON.stringify(design)); }, [design]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
@@ -141,7 +145,7 @@ function App() {
       setMessages([...next, { role: "assistant", content: result.reply }]);
       if ((voiceOpen || voiceChatOpen) && window.speechSynthesis) {
         const utterance = new SpeechSynthesisUtterance(result.reply);
-        utterance.rate = 1; window.speechSynthesis.cancel();
+        utterance.rate = Number(design.voiceSpeed || 1);\n        const voices = window.speechSynthesis.getVoices();\n        const chosenVoice = voices.find(v => design.voiceType === "feminine" ? /female|woman/i.test(v.name) : design.voiceType === "masculine" ? /male|man/i.test(v.name) : false);\n        if (chosenVoice) utterance.voice = chosenVoice;\n        window.speechSynthesis.cancel();
         if (voiceChatOpen) utterance.onend = () => { if (voiceChatActive) startVoice(); };
         window.speechSynthesis.speak(utterance);
       }
@@ -179,8 +183,8 @@ function App() {
   const isAdmin = session.user.app_metadata?.role === "admin";
   const canViewAdmin = isAdmin || session.user.email === "bellanisky@gmail.com";
 
-  return <div className="app-shell">
-    <aside className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
+  return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111"}}>
+    <aside data-sidebar-style={design.sidebar} className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
       <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Back" title="Back"><span aria-hidden="true">←</span><span>Back</span></button></div>
       <button className="new-chat" onClick={() => { setMessages([]); setPage("AI Chat"); setPendingFiles([]); setSidebarOpen(false); }}>＋ <span>New chat</span></button>
       {[...new Set(tools.map(item => item.group))].map(group => <React.Fragment key={group}>
@@ -200,7 +204,7 @@ function App() {
       <main className={page === "Browser" ? "page-main browser-page" : "page-main"}>
 
 
-        {(page === "AI Chat" || page === "Dashboard") && <section className="chat-workspace">
+        {(page === "AI Chat" || page === "Dashboard") && <section className={"chat-workspace chat-width-" + design.chatWidth + " chat-bg-" + design.chatBackground + " chat-bubble-" + design.bubbleStyle}>
           <div className="messages">
             {messages.length === 0 && <div className="welcome-prompt"><span className="welcome-mark">✳</span><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p><div className="suggestion-row"><button onClick={() => setMessage("Help me research this topic: ")}>⌕ Research a topic</button><button onClick={() => setMessage("Help me write some code for: ")}>⌘ Write code</button></div></div>}
             {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p></div></div>)}
@@ -220,9 +224,9 @@ function App() {
           </div>
         </section>}
 
-        {page === "Browser" && <Browser/>}
+        {page === "Chat & Style Studio" && <DesignStudio design={design} onApply={setDesign}/>}\n        {page === "Browser" && <Browser/>}
         {page === "Wallet" && <Wallet/>}
-        {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard/>}
+        {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard design={design}/>}
         {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Phone Verification")}>Verify phone number</button><button className="secondary-feature-button" onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
         {page !== "AI Chat" && page !== "Dashboard" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }}/>} 
       </main>
