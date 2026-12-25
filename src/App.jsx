@@ -9,6 +9,7 @@ import FeatureHub from "./FeatureHub.jsx";
 import FeatureSuite from "./FeatureSuite.jsx";
 import VideoStudio from "./VideoStudio.jsx";
 import PhoneAccess from "./PhoneAccess.jsx";
+import Settings from "./Settings.jsx";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import mammoth from "mammoth/mammoth.browser";
 import * as XLSX from "xlsx";
@@ -39,6 +40,7 @@ const tools = [
   { name: "Publishing", icon: "⇧", group: "BUSINESS" },
   { name: "Wallet", icon: "◈", group: "ACCOUNT" },
   { name: "My Account", icon: "●", group: "ACCOUNT" },
+  { name: "Settings", icon: "⚙", group: "ACCOUNT" },
   { name: "AI Agents", icon: "✳", group: "WORKSPACE" },
   { name: "Coding & App Builder", icon: "⌘", group: "WORKSPACE" },
   { name: "Project Studio", icon: "▣", group: "WORKSPACE" },
@@ -251,8 +253,9 @@ function App() {
         {page === "Phone Access" && <PhoneAccess/>}
         {page === "Wallet" && <Wallet/>}
         {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard design={design}/>}
+        {page === "Settings" && <Settings session={session} onOpenDesign={() => setPage("Chat & Style Studio")} onOpenPhoneAccess={() => setPage("Phone Access")}/>}
         {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Phone Verification")}>Verify phone number</button><button className="secondary-feature-button" onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
-        {page !== "AI Chat" && page !== "Dashboard" && page !== "AI Video Studio" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && page !== "Phone Access" && !suitePages.includes(page) && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }} onOpenPhoneAccess={() => { setPage("Phone Access"); setSidebarOpen(false); }}/>} 
+        {page !== "AI Chat" && page !== "Dashboard" && page !== "AI Video Studio" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && page !== "Settings" && page !== "Phone Access" && !suitePages.includes(page) && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }} onOpenPhoneAccess={() => { setPage("Phone Access"); setSidebarOpen(false); }}/>} 
       </main>
     </div>
 
