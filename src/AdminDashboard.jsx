@@ -5,7 +5,7 @@ const muted = { color: "#737373", fontSize: 13 };
 const primary = { border: "1px solid #171717", borderRadius: 10, padding: "10px 14px", background: "#171717", color: "#fff", fontWeight: 600, cursor: "pointer" };
 const secondary = { ...primary, background: "#fff", color: "#171717" };
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ design = {} }) {
   const [recording, setRecording] = useState("idle");
   const [controlRequest, setControlRequest] = useState("not-requested");
   const [message, setMessage] = useState("");
@@ -24,7 +24,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <section style={{ display: "grid", gap: 18 }}>
+    <section className="admin-dashboard" data-admin-layout={design.adminLayout || "sidebar"} style={{ display: "grid", gap: 18 }}>
       <div style={{ ...panel, background: "#171717", color: "#fff", borderColor: "#171717" }}>
         <p style={{ color: "#c7c7c7", fontSize: 12, letterSpacing: 1, textTransform: "uppercase" }}>DivaLiskid AI · Administration</p>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
