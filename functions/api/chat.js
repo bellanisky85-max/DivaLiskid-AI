@@ -73,13 +73,13 @@ Do not claim to perform actions you have not performed.`
         body: JSON.stringify({
           model: "openrouter/free",
           messages: [systemMessage, ...safeMessages],
-          max_tokens: 6000
+          max_tokens: 8000
         }),
-        signal: AbortSignal.timeout(50000)
+        signal: AbortSignal.timeout(110000)
       });
     } catch (error) {
       if (error?.name === "TimeoutError" || error?.name === "AbortError") {
-        return json({ error: "The AI took too long to respond. Please try a shorter request or try again shortly." }, 504);
+        return json({ error: "The AI provider did not finish within 110 seconds. Try again, or ask for the project in smaller complete parts. The free model may be busy or have a lower output limit." }, 504);
       }
       return json({ error: "Could not reach the AI provider. Check the Cloudflare deployment and try again." }, 502);
     }
