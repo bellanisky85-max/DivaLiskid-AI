@@ -181,6 +181,27 @@ Your name is DivaLiskid AI.`
       }
     }
 
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    const contentType = assetResponse.headers.get("Content-Type") || "";
+    const headers = new Headers(assetResponse.headers);
+
+    // Always revalidate the app document so phones do not keep an old HTML
+    // shell that points at an earlier JavaScript/CSS release.
+    if (url.pathname === "/" || url.pathname.endsWith(".html") || contentType.includes("text/html")) {
+      headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      headers.set("Pragma", "no-cache");
+      headers.set("Expires", "0");
+    }
+
+    // Make the service-worker script revalidate on every update check.
+    if (url.pathname === "/sw.js") {
+      headers.set("Cache-Control", "no-cache, no-store, must-revalidate, max-age=0");
+    }
+
+    return new Response(assetResponse.body, {
+      status: assetResponse.status,
+      statusText: assetResponse.statusText,
+      headers
+    });
   }
 };
