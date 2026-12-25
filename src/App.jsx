@@ -6,6 +6,7 @@ import Auth from "./Auth.jsx";
 import Browser from "./Browser.jsx";
 import AdminDashboard from "./AdminDashboard.jsx";
 import FeatureHub from "./FeatureHub.jsx";
+import PhoneAccess from "./PhoneAccess.jsx";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import mammoth from "mammoth/mammoth.browser";
 import * as XLSX from "xlsx";
@@ -28,6 +29,7 @@ const tools = [
   { name: "Feature Center", icon: "▦", group: "EXPLORE" },
   { name: "Phone Verification", icon: "▣", group: "PHONE & SAFETY" },
   { name: "Phone Assistant", icon: "⌁", group: "PHONE & SAFETY" },
+  { name: "Phone Access", icon: "▣", group: "PHONE & SAFETY" },
   { name: "Scam Protection", icon: "◇", group: "PHONE & SAFETY" },
   { name: "Documents", icon: "▤", group: "TOOLS" },
   { name: "AI Memory", icon: "◉", group: "TOOLS" },
@@ -231,6 +233,7 @@ function App() {
 
         {page === "Chat & Style Studio" && <DesignStudio design={design} onApply={(nextDesign) => { setDesign(nextDesign); setPage("AI Chat"); setSidebarOpen(false); }}/>}
         {page === "Browser" && <Browser/>}
+        {page === "Phone Access" && <PhoneAccess/>}
         {page === "Wallet" && <Wallet/>}
         {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard design={design}/>}
         {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Phone Verification")}>Verify phone number</button><button className="secondary-feature-button" onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
