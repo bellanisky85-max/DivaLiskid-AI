@@ -65,6 +65,27 @@ function App() {
   const [page, setPage] = useState("AI Chat");
   const [design, setDesign] = useState(() => { try { return { theme:"light", accent:"black", layout:"modern", spacing:"comfortable", sidebar:"chatgpt", chatWidth:"wide", chatBackground:"white", bubbleStyle:"chatgpt", adminLayout:"sidebar", voicePersonality:"friendly", voiceType:"neutral", voiceEngine:"natural", voiceSpeed:1, voiceColor:"purple", ...JSON.parse(localStorage.getItem("divaliskid-design") || "{}") }; } catch { return { theme:"light", accent:"black", layout:"modern", spacing:"comfortable", sidebar:"chatgpt", chatWidth:"wide", chatBackground:"white", bubbleStyle:"chatgpt", adminLayout:"sidebar", voicePersonality:"friendly", voiceType:"neutral", voiceEngine:"natural", voiceSpeed:1, voiceColor:"purple" }; } });
   useEffect(() => { localStorage.setItem("divaliskid-design", JSON.stringify(design)); }, [design]);
+
+  // Keep the chat composer attached to the visible screen area when Android's
+  // on-screen keyboard opens or closes in Chrome.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const updateVisibleHeight = () => {
+      const height = viewport?.height || window.innerHeight;
+      document.documentElement.style.setProperty("--diva-visual-height", Math.round(height) + "px");
+    };
+    updateVisibleHeight();
+    viewport?.addEventListener("resize", updateVisibleHeight);
+    viewport?.addEventListener("scroll", updateVisibleHeight);
+    window.addEventListener("resize", updateVisibleHeight);
+    return () => {
+      viewport?.removeEventListener("resize", updateVisibleHeight);
+      viewport?.removeEventListener("scroll", updateVisibleHeight);
+      window.removeEventListener("resize", updateVisibleHeight);
+      document.documentElement.style.removeProperty("--diva-visual-height");
+    };
+  }, []);
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
