@@ -321,12 +321,6 @@ function App() {
               <VoiceTools onSendToAI={text => sendMessage("Voice message transcript: " + text)} onLiveVoice={() => { setVoiceChatOpen(true); setVoiceChatActive(true); setVoiceStatus("Voice chat is ready. Tap the microphone to talk."); }} />
               <button className="send-button" onClick={() => sendMessage()} disabled={loading || uploading || (!message.trim() && pendingFiles.length === 0)} aria-label="Send">{loading ? "…" : "↑"}</button>
             </div>
-            <div className="composer-tool-row" aria-label="AI tools">
-              <button type="button" onClick={() => { setMessage("Search the web for: "); messageInputRef.current?.focus(); }}>⌕ <span>Web search</span></button>
-              <button type="button" onClick={() => { setMessage("Research this topic in depth: "); messageInputRef.current?.focus(); }}>◉ <span>Research</span></button>
-              <button type="button" onClick={() => { setMessage("Help me create: "); messageInputRef.current?.focus(); }}>✧ <span>Create</span></button>
-              <button type="button" onClick={() => { setMessage("Help me write or debug code for: "); messageInputRef.current?.focus(); }}>⌘ <span>Code</span></button>
-            </div>
             {uploading && <p className="composer-hint">Uploading attachments securely…</p>}{error && <p className="attachment-error">{error}</p>}
           </div>
         </section>}
@@ -338,7 +332,7 @@ function App() {
         {page === "Phone Access" && <PhoneAccess/>}
         {page === "Wallet" && <Wallet/>}
         {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard design={design}/>}
-        {page === "Settings" && <Settings session={session} design={design} onDesignChange={next => setDesign(current => ({ ...current, ...next }))} onOpenPhoneAccess={() => setPage("Phone Access")}/>}
+        {page === "Settings" && <Settings session={session} onSignOut={signOut} design={design} onDesignChange={next => setDesign(current => ({ ...current, ...next }))} onOpenPhoneAccess={() => setPage("Phone Access")}/>}
         {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Phone Verification")}>Verify phone number</button><button className="secondary-feature-button" onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
         {page !== "AI Chat" && page !== "Dashboard" && page !== "AI Video Studio" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && page !== "Settings" && page !== "Phone Access" && !suitePages.includes(page) && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }} onOpenPhoneAccess={() => { setPage("Phone Access"); setSidebarOpen(false); }}/>} 
       </main>
