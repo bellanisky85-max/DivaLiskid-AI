@@ -20,10 +20,10 @@ import { supabase } from "./supabase.js";
 const BUCKET = "user-attachments";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const tools = [
-  { name: "AI Chat", icon: "✳", group: "CHAT" },
+  { name: "AI Chat", icon: "D", group: "CHAT" },
 
   { name: "Power Research", icon: "⌕", group: "EXPLORE AI" },
-  { name: "AI Agents", icon: "✳", group: "EXPLORE AI" },
+  { name: "AI Agents", icon: "D", group: "EXPLORE AI" },
   { name: "AI Memory", icon: "◉", group: "EXPLORE AI" },
   { name: "Web Search", icon: "⌕", group: "EXPLORE AI" },
   { name: "Feature Center", icon: "▦", group: "EXPLORE AI" },
@@ -326,11 +326,11 @@ function App() {
       <main className={page === "Browser" ? "page-main browser-page" : page === "AI Chat" ? "page-main chat-page" : "page-main"}>
 
 
-        {page === "Dashboard" && <section className="dashboard"><div className="dashboard-welcome"><div className="eyebrow">DIVALISKID AI · ALL-IN-ONE WORKSPACE</div><h1>Everything you need, in one place.</h1><p>Open any DivaLiskid AI feature directly from here. Your chat, creative tools, research, coding, documents, browser and phone workspaces are all listed below.</p></div><div className="dashboard-grid">{tools.map(item => <button className="tool-card" key={item.name} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="tool-card-icon">{item.icon}</span><strong>{item.name}</strong><span>{item.group}</span><i>Open feature →</i></button>)}</div><div className="dashboard-note"><span>✳</span> Some specialist features still need their provider connection or Android setup before their full capabilities can run.</div></section>}
+        {page === "Dashboard" && <section className="dashboard"><div className="dashboard-welcome"><div className="eyebrow">DIVALISKID AI · ALL-IN-ONE WORKSPACE</div><h1>Everything you need, in one place.</h1><p>Open any DivaLiskid AI feature directly from here. Your chat, creative tools, research, coding, documents, browser and phone workspaces are all listed below.</p></div><div className="dashboard-grid">{tools.map(item => <button className="tool-card" key={item.name} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="tool-card-icon">{item.icon}</span><strong>{item.name}</strong><span>{item.group}</span><i>Open feature →</i></button>)}</div><div className="dashboard-note">Some specialist features still need their provider connection or Android setup before their full capabilities can run.</div></section>}
 
         {page === "AI Chat" && <section className={"chat-workspace chat-width-" + design.chatWidth + " chat-bg-" + design.chatBackground + " chat-bubble-" + design.bubbleStyle}>
           <div className="messages">
-            {messages.length === 0 && <div className="welcome-prompt"><span className="welcome-mark">✳</span><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p><div className="suggestion-row"><button onClick={() => setMessage("Help me research this topic: ")}>⌕ Research a topic</button><button onClick={() => setMessage("Help me write some code for: ")}>⌘ Write code</button></div></div>}
+            {messages.length === 0 && <div className="welcome-prompt"><span className="welcome-mark">D</span><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p><div className="suggestion-row"><button onClick={() => setMessage("Help me research this topic: ")}>⌕ Research a topic</button><button onClick={() => setMessage("Help me write some code for: ")}>⌘ Write code</button></div></div>}
             {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p></div></div>)}
             {loading && <div className="thinking"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking…</span></div>}<div ref={messageEndRef}/>
           </div>
@@ -368,7 +368,7 @@ function App() {
         </header>
         <div className="voice-chat-content">
           <div className="voice-chat-status"><span className={listening ? "voice-live-dot active" : "voice-live-dot"}></span>{listening ? "Listening" : voiceStatus.toLowerCase().includes("speaking") ? "Speaking" : voiceStatus.toLowerCase().includes("paused") ? "Paused" : "Ready to talk"}</div>
-          <div className={listening ? "advanced-voice-orb is-listening" : "advanced-voice-orb"}><div className="advanced-voice-orb-inner"><span>✳</span></div></div>
+          <div className={listening ? "advanced-voice-orb is-listening" : "advanced-voice-orb"}><div className="advanced-voice-orb-inner"><span>●</span></div></div>
           <h2>Talk naturally</h2>
           <p className="voice-chat-subtitle">{listening ? "I'm listening. Go ahead." : voiceStatus}</p>
           <div className="voice-caption-box" aria-live="polite"><span>LIVE CAPTIONS</span><p>{voiceCaption || "Your conversation will appear here as you speak."}</p></div>
