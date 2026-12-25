@@ -4,7 +4,7 @@ import { supabase } from "./supabase.js";
 
 const defaults = { language: "English", responseStyle: "balanced", showHints: true };
 
-export default function Settings({ session, design = {}, onDesignChange, onOpenDesign, onOpenPhoneAccess }) {
+export default function Settings({ session, design = {}, onDesignChange, onSignOut, onOpenDesign, onOpenPhoneAccess }) {
   const [preferences, setPreferences] = useState(() => {
     try { return { ...defaults, ...JSON.parse(localStorage.getItem("divaliskid-app-preferences") || "{}") }; }
     catch { return defaults; }
@@ -52,6 +52,7 @@ export default function Settings({ session, design = {}, onDesignChange, onOpenD
       <div className="settings-detail"><span>Email address</span><strong>{session?.user?.email || "Unavailable"}</strong></div>
       <div className="settings-detail"><span>Account created</span><strong>{created}</strong></div>
       <div className="settings-detail"><span>Sign-in provider</span><strong>{providers.length ? providers.join(", ") : "Email or configured provider"}</strong></div>
+      <button className="settings-signout" type="button" onClick={onSignOut}>↪ Sign out</button>
     </section>
 
     <section className="settings-card">
