@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import "./settings.css";
+import { supabase } from "./supabase.js";
 
 const defaults = { language: "English", responseStyle: "balanced", showHints: true };
 
@@ -14,12 +15,29 @@ export default function Settings({ session, onOpenDesign, onOpenPhoneAccess }) {
     localStorage.setItem("divaliskid-app-preferences", JSON.stringify(preferences));
   }, [preferences]);
 
+  useEffect(() => {
+    let active = true;
+    if (!session?.user?.id || !supabase) return () => { active = false; };
+    supabase.from("diva_user_preferences").select("preferences").eq("user_id", session.user.id).maybeSingle()
+      .then(({ data, error }) => {
+        if (active && !error && data?.preferences) setPreferences(current => ({ ...current, ...data.preferences }));
+      });
+    return () => { active = false; };
+  }, [session?.user?.id]);
+
   const providers = [...new Set((session?.user?.identities || []).map(item => item.provider).filter(Boolean))];
   const created = session?.user?.created_at ? new Date(session.user.created_at).toLocaleDateString() : "Not available";
 
-  function update(key, value) {
-    setPreferences(current => ({ ...current, [key]: value }));
-    setNotice("Your preference has been saved on this device.");
+  async function update(key, value) {
+    const next = { ...preferences, [key]: value };
+    setPreferences(next);
+    localStorage.setItem("divaliskid-app-preferences", JSON.stringify(next));
+    setNotice("Saved on this device.");
+    if (supabase && session?.user?.id) {
+      const { error } = await supabase.from("diva_user_preferences")
+        .upsert({ user_id: session.user.id, preferences: next }, { onConflict: "user_id" });
+      setNotice(error ? "Saved on this device. Apply the database migration to enable account sync." : "Saved to your account and this device.");
+    }
   }
 
   return <section className="settings-page">
@@ -37,7 +55,7 @@ export default function Settings({ session, onOpenDesign, onOpenPhoneAccess }) {
     </section>
 
     <section className="settings-card">
-      <div className="settings-card-heading"><div><h2>Workspace preferences</h2><p>These choices are saved locally on this device.</p></div></div>
+      <div className="settings-card-heading"><div><h2>Workspace preferences</h2><p>Your choices are saved on this device and sync to your account when the database is ready.</p></div></div>
       <label className="settings-field">Preferred language
         <select value={preferences.language} onChange={event => update("language", event.target.value)}>
           {["English", "Hausa", "Yoruba", "Igbo", "French", "Arabic", "Spanish", "Portuguese", "Chinese"].map(language => <option key={language}>{language}</option>)}
@@ -67,7 +85,7 @@ export default function Settings({ session, onOpenDesign, onOpenPhoneAccess }) {
       <div className="settings-detail"><span>AI chat workspace</span><strong>Available when server AI credentials are configured</strong></div>
       <div className="settings-detail"><span>Image, audio and specialist AI engines</span><strong>Provider connection required</strong></div>
       <div className="settings-detail"><span>Native Android assistant and screen activity</span><strong>Android integration not connected</strong></div>
-      <div className="settings-detail"><span>Cloud-synced workspace preferences</span><strong>Not connected yet</strong></div>
+      <div className="settings-detail"><span>Cloud-synced workspace preferences</span><strong>Database migration required</strong></div>
     </section>
   </section>;
 }
