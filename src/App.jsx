@@ -312,12 +312,18 @@ function App() {
           </div>
           <div className="composer-area">
             {pendingFiles.length > 0 && <div className="pending-files">{pendingFiles.map(file => <div className="file-chip" key={file.id}>📎 <span>{file.name}</span><button onClick={() => setPendingFiles(items => items.filter(item => item.id !== file.id))}>×</button></div>)}</div>}
-            <div className="composer">
+            <div className="composer composer-premium">
               <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept="image/*,application/pdf,text/plain,text/csv,.txt,.csv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={addAttachments}/>
-              <button className="attach-button" type="button" title="Attach a file, photo or PDF" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}><span className="attach-symbol">＋</span><span className="attach-label">Attach</span></button>
-              <textarea ref={messageInputRef} value={message} onChange={e => { setMessage(e.target.value); e.target.style.height = "24px"; e.target.style.height = Math.min(e.target.scrollHeight, 180) + "px"; }} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI" rows={1} disabled={loading}/>
+              <button className="attach-button" type="button" title="Attach a file, photo or PDF" aria-label="Attach a file, photo or PDF" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}><span className="attach-symbol">＋</span><span className="attach-label">Attach</span></button>
+              <textarea ref={messageInputRef} value={message} onChange={e => { setMessage(e.target.value); e.target.style.height = "24px"; e.target.style.height = Math.min(e.target.scrollHeight, 180) + "px"; }} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI..." rows={1} disabled={loading}/>
               <VoiceTools onSendToAI={text => sendMessage("Voice message transcript: " + text)} onLiveVoice={() => { setVoiceChatOpen(true); setVoiceChatActive(true); setVoiceStatus("Voice chat is ready. Tap the microphone to talk."); }} />
               <button className="send-button" onClick={() => sendMessage()} disabled={loading || uploading || (!message.trim() && pendingFiles.length === 0)} aria-label="Send">{loading ? "…" : "↑"}</button>
+            </div>
+            <div className="composer-tool-row" aria-label="AI tools">
+              <button type="button" onClick={() => { setMessage("Search the web for: "); messageInputRef.current?.focus(); }}>⌕ <span>Web search</span></button>
+              <button type="button" onClick={() => { setMessage("Research this topic in depth: "); messageInputRef.current?.focus(); }}>◉ <span>Research</span></button>
+              <button type="button" onClick={() => { setMessage("Help me create: "); messageInputRef.current?.focus(); }}>✧ <span>Create</span></button>
+              <button type="button" onClick={() => { setMessage("Help me write or debug code for: "); messageInputRef.current?.focus(); }}>⌘ <span>Code</span></button>
             </div>
             {uploading && <p className="composer-hint">Uploading attachments securely…</p>}{error && <p className="attachment-error">{error}</p>}
           </div>
