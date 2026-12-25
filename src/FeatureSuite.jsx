@@ -63,7 +63,8 @@ const featureActions = {
   "Android App Awareness": ["Design an app-awareness permission flow", "Plan an app-usage summary", "Review privacy controls"],
   "Screen Activity": ["Design a screen-session workflow", "Create a visible recording-session checklist", "Plan session access and audit controls"]
 };
-\nconst starter = {
+
+const starter = {
   "AI Agents": ["Agent name", "Instructions and responsibilities"],
   "Power Research": ["Research question", "Scope, questions and source requirements"],
   "Coding": ["Code project", "Describe the code task, language and expected result"],
