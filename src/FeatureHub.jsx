@@ -12,14 +12,13 @@ const featureGroups = [
   ]},
   { title: "Create", items: [
     ["AI Image Studio","Plan image prompts and creative visual concepts.","Image provider required"],
-    ["AI Video Studio","Create safe, non-explicit video concepts, scripts and storyboards.","Video provider required"],
+    ["AI Video Studio","Create video briefs, reusable character profiles and submit generation requests to a connected video provider.","Studio interface added; provider connection required"],
     ["Audio Studio","Prepare voiceovers, scripts and audio concepts.","Audio provider required"]
   ]},
-  { title: "Phone & protection", items: [
+  { title: "Phone", items: [
     ["Phone Verification","Verify your own phone number using an OTP.","Supabase phone/SMS setup required"],
     ["Phone Assistant","Consent-based phone shortcuts and device actions.","Android app + permissions required"],
-    ["Phone Access","Manage microphone, notification and location permissions; review Android integration requirements.","Permission controls available"],
-    ["Scam Protection","Review suspicious messages, links and fraud warning signs.","Chat-based guidance"]
+    ["Phone Access","Manage microphone, notification and location permissions; review Android integration requirements.","Permission controls available"]
   ]},
   { title: "Explore & business", items: [
     ["Built-in Browser","Open websites in the in-app browser.","Available"],
