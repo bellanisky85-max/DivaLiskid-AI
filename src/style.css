@@ -758,3 +758,37 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
   .composer-tool-row{gap:6px;padding:7px 2px 0}
   .composer-tool-row button{min-height:29px;padding:5px 9px;font-size:10px}
 }
+
+
+/* Premium Light home chat with a slide-out navigation drawer on every screen size. */
+.app-shell{position:relative;isolation:isolate;background:#fff;color:#202123}
+.app-content{width:100%;min-width:0;margin-left:0}
+.sidebar{
+  position:fixed!important;left:0!important;top:0!important;bottom:0!important;
+  z-index:150!important;width:min(300px,86vw)!important;height:100dvh!important;
+  transform:translateX(-105%)!important;transition:transform .24s ease!important;
+  box-shadow:12px 0 34px rgba(0,0,0,.14);visibility:hidden;pointer-events:none;
+}
+.sidebar.sidebar-open{transform:translateX(0)!important;visibility:visible;pointer-events:auto}
+.app-shell:has(.sidebar.sidebar-open)::before{
+  content:"";position:fixed;inset:0;z-index:140;background:rgba(20,22,28,.32);
+}
+.app-topbar{position:relative;z-index:130;display:flex;align-items:center;gap:12px;background:#fff;border-bottom:1px solid #eceef1}
+.mobile-menu.menu-toggle{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  width:40px;height:40px;flex:0 0 40px;margin:0 0 0 8px;
+  border:1px solid #e5e7eb;border-radius:11px;background:#fff;color:#202123;
+  font-size:20px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.04)
+}
+.topbar-brand{display:flex;align-items:center;gap:9px}
+.page-main{width:100%;min-width:0}
+.page-main.chat-page{background:#fff}
+.chat-page .chat-workspace{max-width:980px;margin:0 auto}
+.chat-page .messages{background:#fff}
+.chat-page .welcome-prompt{max-width:680px;margin:auto}
+.chat-page .composer-area{padding-left:12px;padding-right:12px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+@media(max-width:760px){
+ .app-content{width:100%;margin-left:0}
+ .app-topbar{min-height:56px}
+ .chat-page .chat-workspace{padding-left:10px;padding-right:10px}
+}
