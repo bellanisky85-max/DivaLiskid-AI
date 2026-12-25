@@ -915,3 +915,49 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
   width:100%!important;
   min-width:0!important;
 }
+
+
+/* Android keyboard positioning: size the app to Chrome's visible viewport.
+   This keeps the composer just above the keyboard instead of leaving a gap. */
+html,body,#root{
+  height:100%;
+  min-height:0;
+  overflow:hidden;
+}
+.app-shell,
+.app-shell > .app-content{
+  height:var(--diva-visual-height,100dvh)!important;
+  max-height:var(--diva-visual-height,100dvh)!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+.app-shell > .app-content{
+  display:flex!important;
+  flex-direction:column!important;
+}
+.app-shell > .app-content > .app-topbar{
+  flex:0 0 56px!important;
+}
+.app-shell > .app-content > .page-main.chat-page{
+  flex:1 1 auto!important;
+  height:auto!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+.app-shell .page-main.chat-page > .chat-workspace{
+  flex:1 1 auto!important;
+  height:100%!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+.app-shell .page-main.chat-page > .chat-workspace > .messages{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  overflow-y:auto!important;
+}
+.app-shell .page-main.chat-page > .chat-workspace > .composer-area{
+  flex:0 0 auto!important;
+  margin-top:0!important;
+  padding-top:5px!important;
+  padding-bottom:calc(5px + env(safe-area-inset-bottom))!important;
+}
