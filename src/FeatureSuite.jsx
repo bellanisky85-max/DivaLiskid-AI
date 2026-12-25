@@ -1,0 +1,115 @@
+import React, { useEffect, useMemo, useState } from "react";
+import "./feature-suite.css";
+
+const groups = [
+  { title: "AI workspace", icon: "✳", items: [
+    ["AI Agents","Create named agents with instructions, goals and reusable project context."],
+    ["Power Research","Plan investigations, collect sources and organize findings into reports."],
+    ["Coding & App Builder","Plan apps, websites and code projects with file and task workspaces."],
+    ["Project Studio","Keep project briefs, milestones, decisions and working notes together."],
+    ["Translation","Prepare text for translation and choose source and target languages."]
+  ]},
+  { title: "Creative studio", icon: "✧", items: [
+    ["AI Image Studio","Prepare image concepts, prompts, styles, references and editing briefs."],
+    ["Audio & Music Studio","Prepare music, sound, voiceover and audio-editing projects."],
+    ["AI Video Studio","Create video briefs, character profiles, storyboards and generation projects."],
+    ["Creative Writing","Draft stories, scripts, captions, articles and other creative work."]
+  ]},
+  { title: "Knowledge & files", icon: "▤", items: [
+    ["Documents & PDF","Organize document projects, PDF tasks, summaries and file notes."],
+    ["Learning Studio","Create learning plans, lessons, practice questions and study notes."],
+    ["AI Memory","Manage saved preferences, project context and memory notes."]
+  ]},
+  { title: "Business & publishing", icon: "◈", items: [
+    ["Marketplace","Organize marketplace ideas, listings, products and seller workflows."],
+    ["Finance & Wallet","View wallet concepts, transaction planning and finance tools."],
+    ["Publishing Studio","Prepare posts, articles, release notes and publishing calendars."]
+  ]},
+  { title: "Phone assistant", icon: "⌁", items: [
+    ["Phone Assistant","Configure the Hey DivaLiskid voice-assistant experience."],
+    ["Android App Awareness","Plan user-approved app-awareness and screen-session controls."],
+    ["Screen Activity","Review the proposed screen-sharing session controls and visible recording state."]
+  ]}
+];
+
+const starter = {
+  "AI Agents": ["Agent name", "Instructions and responsibilities"],
+  "Power Research": ["Research question", "Scope, questions and source requirements"],
+  "Coding & App Builder": ["Project name", "What should the app or code do?"],
+  "Project Studio": ["Project name", "Project brief, goals and milestones"],
+  "Translation": ["Text to translate", "Translation notes or context"],
+  "AI Image Studio": ["Image concept", "Subject, composition, style and editing instructions"],
+  "Audio & Music Studio": ["Audio project name", "Describe the sound, music or voiceover you want"],
+  "AI Video Studio": ["Video project name", "Describe the scenes, characters and visual direction"],
+  "Creative Writing": ["Writing project", "Describe the topic, audience and tone"],
+  "Documents & PDF": ["Document task", "Describe the document or PDF work"],
+  "Learning Studio": ["Learning goal", "Topic, current level and desired outcome"],
+  "AI Memory": ["Memory note", "Add project context or a preference you want to manage"],
+  "Marketplace": ["Listing or marketplace idea", "Describe the item, listing or workflow"],
+  "Finance & Wallet": ["Finance workspace", "Describe the wallet or finance task"],
+  "Publishing Studio": ["Publication title", "Draft content, platform and publishing notes"],
+  "Phone Assistant": ["Assistant preference", "Hey DivaLiskid — I'm DivaLiskid AI. What can I do for you?"],
+  "Android App Awareness": ["App-awareness preference", "Describe the Android apps and user-approved awareness you want"],
+  "Screen Activity": ["Screen-session purpose", "Describe the screen session and who can view it"]
+};
+
+export default function FeatureSuite({ feature, onOpenChat }) {
+  const [active, setActive] = useState(feature || "Feature Center");
+  const [title, setTitle] = useState("");
+  const [details, setDetails] = useState("");
+  const [saved, setSaved] = useState([]);
+  const [language, setLanguage] = useState("English");
+  const [targetLanguage, setTargetLanguage] = useState("French");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => { setActive(feature || "Feature Center"); setNotice(""); }, [feature]);
+  useEffect(() => {
+    try { setSaved(JSON.parse(localStorage.getItem("divaliskid-feature-drafts") || "[]")); }
+    catch { setSaved([]); }
+  }, []);
+
+  const selected = useMemo(() => groups.flatMap(group => group.items).find(item => item[0] === active), [active]);
+  const prompts = starter[active] || ["Workspace title", "Add your notes and requirements"];
+  const isPhone = ["Phone Assistant", "Android App Awareness", "Screen Activity"].includes(active);
+
+  function saveDraft() {
+    if (!title.trim() && !details.trim()) { setNotice("Add a title or some notes before saving."); return; }
+    const next = [{ id: Date.now(), feature: active, title: title.trim() || active + " draft", details: details.trim(), createdAt: new Date().toISOString() }, ...saved].slice(0, 50);
+    setSaved(next);
+    localStorage.setItem("divaliskid-feature-drafts", JSON.stringify(next));
+    setNotice("Saved on this device. Cloud sync will be connected in the backend stage.");
+  }
+
+  function removeDraft(id) {
+    const next = saved.filter(item => item.id !== id);
+    setSaved(next);
+    localStorage.setItem("divaliskid-feature-drafts", JSON.stringify(next));
+  }
+
+  if (!selected && active !== "Feature Center") setActive("Feature Center");
+
+  return <section className="feature-suite">
+    <div className="suite-heading">
+      <div><div className="eyebrow">DIVALISKID AI · FEATURE WORKSPACES</div><h1>{active === "Feature Center" ? "Your AI workspace" : active}</h1>
+      <p>{active === "Feature Center" ? "Explore the complete set of tools planned for DivaLiskid AI. These workspaces organize your projects before their specialist engines are connected." : selected?.[1]}</p></div>
+      {active !== "Feature Center" && <button className="suite-back" onClick={() => setActive("Feature Center")}>← All features</button>}
+    </div>
+
+    {active === "Feature Center" ? <>
+      <div className="suite-banner"><span>✳</span><div><strong>One workspace. Many capabilities.</strong><p>Feature screens and project controls are being prepared first. Real AI generation, cloud sync and device integrations will be connected in the engine stage.</p></div></div>
+      {groups.map(group => <div className="suite-group" key={group.title}><h2><span>{group.icon}</span>{group.title}</h2><div className="suite-grid">{group.items.map(([name, description]) => <button className="suite-card" key={name} onClick={() => { setActive(name); setTitle(""); setDetails(""); setNotice(""); }}><span className="suite-card-icon">{group.icon}</span><strong>{name}</strong><p>{description}</p><span className="suite-open">Open workspace →</span></button>)}</div></div>)}
+      <div className="suite-saved"><div><h2>Saved workspace drafts</h2><p>Drafts are currently stored on this device.</p></div>{saved.length === 0 ? <span className="suite-empty">No drafts saved yet.</span> : saved.slice(0,5).map(item => <div className="suite-draft" key={item.id}><div><strong>{item.title}</strong><small>{item.feature} · {new Date(item.createdAt).toLocaleDateString()}</small></div><button onClick={() => removeDraft(item.id)}>Delete</button></div>)}</div>
+    </> : <div className="suite-workspace">
+      <div className="suite-workspace-top"><div><span className="suite-workspace-icon">✧</span><div><strong>{active}</strong><small>Feature workspace · setup stage</small></div></div><span className="suite-status">Workspace ready · Engine not connected</span></div>
+      {active === "Translation" && <div className="suite-language-row"><label>From<select value={language} onChange={e=>setLanguage(e.target.value)}>{["English","French","Spanish","Arabic","Hausa","Yoruba","Igbo","Portuguese","Chinese","Auto-detect"].map(x=><option key={x}>{x}</option>)}</select></label><label>To<select value={targetLanguage} onChange={e=>setTargetLanguage(e.target.value)}>{["English","French","Spanish","Arabic","Hausa","Yoruba","Igbo","Portuguese","Chinese"].map(x=><option key={x}>{x}</option>)}</select></label></div>}
+      <label className="suite-label">{prompts[0]}<input value={title} onChange={e=>setTitle(e.target.value)} placeholder={prompts[0]}/></label>
+      <label className="suite-label">{prompts[1]}<textarea rows={7} value={details} onChange={e=>setDetails(e.target.value)} placeholder={prompts[1]}/></label>
+      {active === "Translation" && <p className="suite-note">Translation direction: {language} → {targetLanguage}. Actual translation will be enabled when the language engine is connected.</p>}
+      {isPhone && <div className="suite-note"><strong>Android permission stage</strong><p>Phone assistant, app awareness and screen activity will use Android's explicit permission screens, visible session indicators and user-controlled stop controls. This web workspace does not access other apps or record the screen.</p>{active === "Phone Assistant" && <p>Wake phrase: <strong>Hey DivaLiskid</strong><br/>Spoken response: <strong>I'm DivaLiskid AI. What can I do for you?</strong></p>}</div>}
+      <div className="suite-actions"><button onClick={saveDraft}>Save workspace draft</button><button className="suite-secondary" onClick={()=>onOpenChat?.("Help me plan the " + active + " feature: " + details)}>Continue in AI Chat</button></div>
+      {notice && <p className="suite-notice" role="status">{notice}</p>}
+      <div className="suite-saved"><h2>Recent drafts for {active}</h2>{saved.filter(item=>item.feature===active).length===0?<span className="suite-empty">No drafts for this workspace yet.</span>:saved.filter(item=>item.feature===active).map(item=><div className="suite-draft" key={item.id}><div><strong>{item.title}</strong><small>{new Date(item.createdAt).toLocaleString()}</small><p>{item.details}</p></div><button onClick={()=>removeDraft(item.id)}>Delete</button></div>)}</div>
+    </div>}
+    <p className="suite-footnote">Feature-first build: this stage creates the workspace and saves local drafts. It does not claim that an AI engine, cloud sync, payment service or Android integration is already active.</p>
+  </section>;
+}
