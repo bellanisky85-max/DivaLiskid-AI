@@ -80,6 +80,7 @@ function App() {
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [voiceChatOpen, setVoiceChatOpen] = useState(false);
   const [voiceChatActive, setVoiceChatActive] = useState(false);
+  const [voiceCaption, setVoiceCaption] = useState("");
   const messageInputRef = useRef(null);
   const [listening, setListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("Tap the microphone and speak");
@@ -221,6 +222,7 @@ function App() {
       if (!response.ok) throw new Error(result.error || "The AI service is unavailable.");
       if (!result.reply) throw new Error("The AI server did not return a reply.");
       setMessages([...next, { role: "assistant", content: result.reply }]);
+      if (voiceChatOpen) { setVoiceCaption(result.reply); setVoiceStatus("DivaLiskid AI is speaking…"); }
       if (activeConversationId && session?.user?.id) {
         try {
           await appendConversationMessage(activeConversationId, session.user.id, "assistant", result.reply);
@@ -255,6 +257,7 @@ function App() {
     recognition.onend = () => setListening(false);
     recognition.onresult = event => {
       const spoken = event.results[0][0].transcript.trim();
+      if (voiceChatOpen) setVoiceCaption(spoken);
       const command = spoken.toLowerCase();
       const destinations = { dashboard: "AI Chat", home: "AI Chat", chat: "AI Chat", browser: "Browser", research: "Power Research", coding: "Coding", "creative studio": "Creative Studio", wallet: "Wallet", account: "My Account" };
       const match = Object.keys(destinations).find(key => command === "open " + key || command === "go to " + key);
@@ -333,7 +336,27 @@ function App() {
       </main>
     </div>
 
-    {voiceChatOpen && <div className="voice-overlay voice-chat-overlay" role="dialog" aria-modal="true" aria-label="DivaLiskid live voice chat"><button className="voice-close" onClick={() => { setVoiceChatActive(false); setVoiceChatOpen(false); try { recognitionRef.current?.stop(); } catch {} window.speechSynthesis?.cancel(); }}>×</button><div className="voice-center"><div className="eyebrow">DIVALISKID AI · LIVE VOICE CHAT</div><h2>Talk naturally</h2><p>{voiceStatus}</p><button className={listening ? "voice-orb listening" : "voice-orb"} onClick={() => { if (listening) { recognitionRef.current?.stop(); setListening(false); } else startVoice(); }} aria-label={listening ? "Stop listening" : "Start talking"}><span>〰</span></button><div className="voice-actions"><button onClick={() => { window.speechSynthesis?.cancel(); setVoiceStatus("Playback stopped."); }}>Stop speaking</button><button onClick={() => { setVoiceChatActive(false); setVoiceChatOpen(false); try { recognitionRef.current?.stop(); } catch {} window.speechSynthesis?.cancel(); }}>End voice chat</button></div><small>Voice chat uses your browser microphone and speech services. Keep this screen open while talking.</small></div></div>}\n\n    {voiceOpen && <div className="voice-overlay" role="dialog" aria-modal="true" aria-label="DivaLiskid voice center">
+    {voiceChatOpen && <div className="voice-chat-backdrop" role="dialog" aria-modal="true" aria-label="DivaLiskid live voice chat">
+      <section className="voice-chat-card">
+        <header className="voice-chat-header">
+          <div className="voice-chat-brand"><span className="voice-chat-brand-mark">D</span><span><strong>DivaLiskid AI</strong><small>ADVANCED VOICE</small></span></div>
+          <button className="voice-chat-dismiss" onClick={() => { setVoiceChatActive(false); setVoiceChatOpen(false); setListening(false); try { recognitionRef.current?.stop(); } catch {} window.speechSynthesis?.cancel(); }} aria-label="Close voice chat">×</button>
+        </header>
+        <div className="voice-chat-content">
+          <div className="voice-chat-status"><span className={listening ? "voice-live-dot active" : "voice-live-dot"}></span>{listening ? "Listening" : voiceStatus.toLowerCase().includes("speaking") ? "Speaking" : voiceStatus.toLowerCase().includes("paused") ? "Paused" : "Ready to talk"}</div>
+          <div className={listening ? "advanced-voice-orb is-listening" : "advanced-voice-orb"}><div className="advanced-voice-orb-inner"><span>✳</span></div></div>
+          <h2>Talk naturally</h2>
+          <p className="voice-chat-subtitle">{listening ? "I'm listening. Go ahead." : voiceStatus}</p>
+          <div className="voice-caption-box" aria-live="polite"><span>LIVE CAPTIONS</span><p>{voiceCaption || "Your conversation will appear here as you speak."}</p></div>
+          <div className="voice-chat-controls">
+            <button className={listening ? "voice-control active" : "voice-control"} onClick={() => { if (listening) { try { recognitionRef.current?.stop(); } catch {} setListening(false); setVoiceStatus("Microphone paused."); } else { setVoiceChatActive(true); startVoice(); } }} aria-label={listening ? "Pause microphone" : "Start microphone"}><span>{listening ? "Ⅱ" : "🎙"}</span><small>{listening ? "Pause" : "Listen"}</small></button>
+            <button className="voice-control voice-control-stop" onClick={() => { window.speechSynthesis?.cancel(); setVoiceStatus("Playback stopped."); }} aria-label="Stop speaking"><span>■</span><small>Stop audio</small></button>
+            <button className="voice-control voice-control-end" onClick={() => { setVoiceChatActive(false); setVoiceChatOpen(false); setListening(false); try { recognitionRef.current?.stop(); } catch {} window.speechSynthesis?.cancel(); }} aria-label="End voice chat"><span>×</span><small>End chat</small></button>
+          </div>
+          <small className="voice-chat-footnote">Microphone access is controlled by your device. Voice recognition and spoken replies depend on browser support.</small>
+        </div>
+      </section>
+    </div>}\n\n    {voiceOpen && <div className="voice-overlay" role="dialog" aria-modal="true" aria-label="DivaLiskid voice center">
       <button className="voice-close" onClick={() => { try { recognitionRef.current?.stop(); } catch {} setListening(false); setVoiceOpen(false); window.speechSynthesis?.cancel(); }}>×</button>
       <div className="voice-center"><div className="eyebrow">DIVALISKID AI · VOICE CENTER</div><h2>How can I help?</h2><p>{voiceStatus}</p>
         <button className={listening ? "voice-orb listening" : "voice-orb"} onClick={listening ? () => { recognitionRef.current?.stop(); setListening(false); } : startVoice} aria-label={listening ? "Stop listening" : "Start voice input"}><span>◉</span></button>
