@@ -18,6 +18,7 @@ const featureGroups = [
   { title: "Phone & protection", items: [
     ["Phone Verification","Verify your own phone number using an OTP.","Supabase phone/SMS setup required"],
     ["Phone Assistant","Consent-based phone shortcuts and device actions.","Android app + permissions required"],
+    ["Phone Access","Manage microphone, notification and location permissions; review Android integration requirements.","Permission controls available"],
     ["Scam Protection","Review suspicious messages, links and fraud warning signs.","Chat-based guidance"]
   ]},
   { title: "Explore & business", items: [
@@ -31,7 +32,7 @@ const featureGroups = [
   ]}
 ];
 
-export default function FeatureHub({ feature, onOpenChat }) {
+export default function FeatureHub({ feature, onOpenChat, onOpenPhoneAccess }) {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -76,7 +77,7 @@ export default function FeatureHub({ feature, onOpenChat }) {
     <div className="eyebrow">DIVALISKID AI · ALL-IN-ONE WORKSPACE</div>
     <h1>Feature Center</h1>
     <p className="hub-intro">Your tools are gathered here. Some work with the current AI workspace; others need a specialist provider, platform permission or account setup before they can perform real actions.</p>
-    {featureGroups.map(group => <div className="hub-group" key={group.title}><h2>{group.title}</h2><div className="hub-grid">{group.items.map(item => <button className="hub-card" key={item[0]} onClick={() => onOpenChat(item[0])}><strong>{item[0]}</strong><span>{item[1]}</span><small>{item[2]}</small><em>Open feature →</em></button>)}</div></div>)}
+    {featureGroups.map(group => <div className="hub-group" key={group.title}><h2>{group.title}</h2><div className="hub-grid">{group.items.map(item => <button className="hub-card" key={item[0]} onClick={() => item[0] === "Phone Access" ? onOpenPhoneAccess?.() : onOpenChat(item[0])}><strong>{item[0]}</strong><span>{item[1]}</span><small>{item[2]}</small><em>Open feature →</em></button>)}</div></div>)}
   </section>;
 
   if (feature === "Phone Verification") return <section className="feature-panel phone-verify-panel">

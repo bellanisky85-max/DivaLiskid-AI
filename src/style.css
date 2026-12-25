@@ -490,3 +490,30 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
  .attach-button{width:30px;flex-basis:30px}
  .voice-tool-panel{width:min(300px,calc(100vw - 24px))}
 }
+
+
+/* Phone permission center */
+.phone-access-page{width:min(100%,980px);margin:0 auto;padding:24px 16px 40px;color:#171717}
+.phone-access-page h1{font-size:clamp(25px,4vw,34px);letter-spacing:-.8px;margin:8px 0}
+.phone-access-intro{max-width:720px;color:#666;line-height:1.65;font-size:14px}
+.phone-permission-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
+.phone-permission-card{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:16px;border:1px solid #e3e3e3;border-radius:15px;background:#fff;min-width:0}
+.phone-permission-icon{font-size:23px}
+.phone-permission-card h2,.phone-native-notice h2{font-size:16px;margin:0}
+.phone-permission-card p,.phone-native-notice p{font-size:12px;line-height:1.55;color:#666;margin:0;flex:1}
+.phone-permission-card strong{font-size:11px;color:#555}
+.phone-permission-card button,.phone-refresh{border:0;border-radius:9px;background:#111;color:#fff;padding:10px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.phone-permission-card button:disabled{opacity:.55}
+.phone-native-notice{padding:17px;border:1px solid #e6d8b5;background:#fffaf0;border-radius:14px;display:flex;flex-direction:column;gap:9px}
+.phone-native-notice span{font-size:11px;font-weight:750;color:#8a5a00}
+.phone-access-notice{padding:12px;border-radius:10px;background:#eef5ff;color:#174d91;font-size:13px}
+.phone-refresh{margin-top:14px;background:#f0f0f0;color:#171717;border:1px solid #ddd}
+@media(max-width:680px){.phone-permission-grid{grid-template-columns:1fr}.phone-permission-card{display:grid;grid-template-columns:32px 1fr;align-items:center}.phone-permission-card p,.phone-permission-card strong,.phone-permission-card button{grid-column:2}.phone-permission-card p{flex:auto}}
+/* Keep recorder and voice-note popovers compact on phones */
+.voice-tool-panel{width:min(260px,calc(100vw - 24px));max-height:min(32vh,240px);padding:9px;gap:7px}
+.voice-tool-panel-head{top:-9px;padding:2px 0 6px}
+.voice-tool-panel audio{width:100%;height:28px}
+.voice-tool-status,.voice-tool-transcript{font-size:11px;line-height:1.4}
+.voice-tool-primary,.voice-tool-secondary,.voice-tool-actions button{min-height:30px;padding:6px 9px;font-size:11px}
+.voice-note-row{font-size:10px;gap:4px}
+@media(max-width:420px){.voice-tool-panel{width:min(245px,calc(100vw - 20px));max-height:min(30vh,215px);padding:8px}}
