@@ -817,3 +817,27 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
 .topbar-brand{display:flex;align-items:center;gap:9px}
 @media(min-width:761px){.sidebar{width:280px!important}}
 @media(max-width:760px){.app-content{width:100%;margin-left:0}.app-topbar{min-height:56px}}
+
+
+/* Full-width branded header and edge-to-edge chat composer. */
+.app-topbar{width:100%;min-width:0;box-sizing:border-box}
+.topbar-brand{flex:1 1 auto;width:100%;min-width:0}
+.page-main.chat-page,.chat-page .chat-workspace{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important}
+.chat-page .chat-workspace{padding-left:0!important;padding-right:0!important}
+.chat-page .composer-area{width:100%;box-sizing:border-box;padding-left:0!important;padding-right:0!important}
+.chat-page .composer-premium{width:100%;max-width:none;box-sizing:border-box;border-radius:20px}
+@media(max-width:760px){
+ .app-topbar{padding-left:8px;padding-right:8px}
+ .chat-page .composer-area{padding-left:0!important;padding-right:0!important}
+ .chat-page .composer-premium{border-radius:18px}
+}
+
+/* One recorder control plus the separate live AI voice-chat control. */
+.chat-page .composer-premium .voice-tool-notes{display:none!important}
+.voice-inline-recorder{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.voice-record,.voice-stop,.voice-send{min-height:34px;padding:7px 11px;border:0;border-radius:10px;font-size:11px;font-weight:750;white-space:nowrap}
+.voice-record{background:#202123;color:#fff}
+.voice-stop{background:#fee8e7;color:#a3211a}
+.voice-send{background:#202123;color:#fff}
+.voice-send:disabled{opacity:.55}
+.voice-inline-status{flex-basis:100%;font-size:10px;color:#555}
