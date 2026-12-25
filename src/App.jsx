@@ -145,7 +145,8 @@ function App() {
       setMessages([...next, { role: "assistant", content: result.reply }]);
       if ((voiceOpen || voiceChatOpen) && window.speechSynthesis) {
         const utterance = new SpeechSynthesisUtterance(result.reply);
-        utterance.rate = Number(design.voiceSpeed || 1);
+        utterance.rate = Math.max(0.7, Math.min(1.3, Number(design.voiceSpeed || 1) * (design.voicePersonality === "energetic" ? 1.12 : design.voicePersonality === "calm" ? 0.88 : design.voicePersonality === "professional" ? 0.96 : 1)));
+        utterance.pitch = design.voicePersonality === "friendly" ? 1.08 : design.voicePersonality === "calm" ? 0.92 : design.voicePersonality === "energetic" ? 1.15 : design.voicePersonality === "professional" ? 0.98 : 1;
         const voices = window.speechSynthesis.getVoices();
         const chosenVoice = voices.find(v => design.voiceType === "feminine" ? /female|woman/i.test(v.name) : design.voiceType === "masculine" ? /male|man/i.test(v.name) : false);
         if (chosenVoice) utterance.voice = chosenVoice;
@@ -187,7 +188,7 @@ function App() {
   const isAdmin = session.user.app_metadata?.role === "admin";
   const canViewAdmin = isAdmin || session.user.email === "bellanisky@gmail.com";
 
-  return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111"}}>
+  return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111", "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed"}}>
     <aside data-sidebar-style={design.sidebar} className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
       <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Back" title="Back"><span aria-hidden="true">←</span><span>Back</span></button></div>
       <button className="new-chat" onClick={() => { setMessages([]); setPage("AI Chat"); setPendingFiles([]); setSidebarOpen(false); }}>＋ <span>New chat</span></button>
@@ -228,7 +229,7 @@ function App() {
           </div>
         </section>}
 
-        {page === "Chat & Style Studio" && <DesignStudio design={design} onApply={setDesign}/>}
+        {page === "Chat & Style Studio" && <DesignStudio design={design} onApply={(nextDesign) => { setDesign(nextDesign); setPage("AI Chat"); setSidebarOpen(false); }}/>}
         {page === "Browser" && <Browser/>}
         {page === "Wallet" && <Wallet/>}
         {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard design={design}/>}
