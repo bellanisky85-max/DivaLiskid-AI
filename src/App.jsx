@@ -278,6 +278,7 @@ function App() {
   const canViewAdmin = isAdmin;
 
   return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111", "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed"}}>
+    {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)} />}
     <aside data-sidebar-style={design.sidebar} className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
       <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Home" title="AI Chat"><span aria-hidden="true">⌂</span><span>AI Chat</span></button></div>
       <button className="new-chat" onClick={startNewChat}>＋ <span>New chat</span></button>
@@ -297,7 +298,7 @@ function App() {
 
     <div className="app-content">
       <header className="app-topbar">
-        <button className="mobile-menu menu-toggle" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Toggle navigation menu" title="Menu">☰</button>
+        <button className="mobile-menu menu-toggle" onClick={() => setSidebarOpen(open => !open)} aria-label="Toggle navigation menu" aria-expanded={sidebarOpen}>☰</button>
         <div className="topbar-brand"><span className="brand-mark">D</span><span>DivaLiskid AI</span></div>
       </header>
 
