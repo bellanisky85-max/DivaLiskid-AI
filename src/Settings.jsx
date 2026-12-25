@@ -4,7 +4,7 @@ import { supabase } from "./supabase.js";
 
 const defaults = { language: "English", responseStyle: "balanced", showHints: true };
 
-export default function Settings({ session, onOpenDesign, onOpenPhoneAccess }) {
+export default function Settings({ session, design = {}, onDesignChange, onOpenDesign, onOpenPhoneAccess }) {
   const [preferences, setPreferences] = useState(() => {
     try { return { ...defaults, ...JSON.parse(localStorage.getItem("divaliskid-app-preferences") || "{}") }; }
     catch { return defaults; }
@@ -71,9 +71,35 @@ export default function Settings({ session, onOpenDesign, onOpenPhoneAccess }) {
     </section>
 
     <section className="settings-card">
-      <div className="settings-card-heading"><div><h2>App appearance & voice</h2><p>Change the interface, chat layout and available browser voice options.</p></div></div>
-      <button className="settings-action" onClick={onOpenDesign}>Open Chat & Style Studio <span>→</span></button>
+      <div className="settings-card-heading"><div><h2>App appearance & voice</h2><p>These controls update the live interface immediately and are saved on this device.</p></div></div>
+      <label className="settings-field">App theme
+        <select value={design.theme || "light"} onChange={event => onDesignChange?.({ theme: event.target.value })}>
+          <option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+      </label>
+      <label className="settings-field">Chat composer
+        <select value="premium" disabled>
+          <option value="premium">ChatGPT Premium</option>
+        </select>
+      </label>
+      <label className="settings-field">Chat background
+        <select value={design.chatBackground || "white"} onChange={event => onDesignChange?.({ chatBackground: event.target.value })}>
+          <option value="white">White</option><option value="grey">Soft grey</option><option value="warm">Warm</option><option value="dark">Dark</option>
+        </select>
+      </label>
+      <label className="settings-field">Message bubble style
+        <select value={design.bubbleStyle || "chatgpt"} onChange={event => onDesignChange?.({ bubbleStyle: event.target.value })}>
+          <option value="chatgpt">ChatGPT</option><option value="rounded">Rounded</option><option value="minimal">Minimal</option><option value="classic">Classic</option>
+        </select>
+      </label>
+      <label className="settings-field">Accent colour
+        <select value={design.accent || "black"} onChange={event => onDesignChange?.({ accent: event.target.value })}>
+          <option value="black">Black</option><option value="blue">Blue</option><option value="purple">Purple</option>
+        </select>
+      </label>
+      <p className="settings-notice">Your selected ChatGPT Premium composer keeps attachments, microphone/voice tools, AI shortcuts and sending enabled.</p>
     </section>
+
 
     <section className="settings-card">
       <div className="settings-card-heading"><div><h2>Phone permissions</h2><p>Review browser permissions and the current Android integration stage.</p></div></div>
