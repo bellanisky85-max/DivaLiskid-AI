@@ -10,6 +10,7 @@ import FeatureSuite from "./FeatureSuite.jsx";
 import VideoStudio from "./VideoStudio.jsx";
 import PhoneAccess from "./PhoneAccess.jsx";
 import Settings from "./Settings.jsx";
+import { listConversations, loadConversation, createConversation, appendConversationMessage } from "./cloudData.js";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import mammoth from "mammoth/mammoth.browser";
 import * as XLSX from "xlsx";
@@ -62,6 +63,9 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
+  const [conversations, setConversations] = useState([]);
+  const [conversationId, setConversationId] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [session, setSession] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -84,6 +88,41 @@ function App() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => { setSession(next); setAuthChecking(false); });
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    let current = true;
+    if (!session?.user?.id) { setConversations([]); return () => { current = false; }; }
+    setHistoryLoading(true);
+    listConversations(session.user.id)
+      .then(items => { if (current) setConversations(items); })
+      .catch(() => { if (current) setConversations([]); })
+      .finally(() => { if (current) setHistoryLoading(false); });
+    return () => { current = false; };
+  }, [session?.user?.id]);
+
+  async function openSavedConversation(item) {
+    if (!session?.user?.id) return;
+    setHistoryLoading(true);
+    try {
+      const savedMessages = await loadConversation(item.id, session.user.id);
+      setConversationId(item.id);
+      setMessages(savedMessages);
+      setPage("AI Chat");
+      setSidebarOpen(false);
+      setError("");
+    } catch (err) {
+      setError("Could not load this saved conversation. " + (err.message || ""));
+    } finally { setHistoryLoading(false); }
+  }
+
+  function startNewChat() {
+    setConversationId(null);
+    setMessages([]);
+    setPage("AI Chat");
+    setPendingFiles([]);
+    setError("");
+    setSidebarOpen(false);
+  }
 
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -151,8 +190,25 @@ function App() {
     const context = pendingFiles.map(file => file.textContent
       ? "\n\n[Extracted text from attached file: " + file.name + "]\n" + file.textContent
       : "\n\n[Attached file saved privately: " + file.name + ". This file type is stored but its contents are not readable by the AI yet.]").join("").slice(0, 6000);
-    const next = [...messages, { role: "user", content: (text || "Please see my attached file(s).") + context }];
+    const userContent = (text || "Please see my attached file(s).") + context;
+    const next = [...messages, { role: "user", content: userContent }];
     setMessages(next); setMessage(""); setPendingFiles([]); setError(""); setLoading(true);
+    let activeConversationId = conversationId;
+    if (supabase && session?.user?.id) {
+      try {
+        if (!activeConversationId) {
+          const created = await createConversation(session.user.id, text || "Attached files");
+          activeConversationId = created?.id || null;
+          if (activeConversationId) {
+            setConversationId(activeConversationId);
+            setConversations(items => [created, ...items.filter(item => item.id !== created.id)].slice(0, 40));
+          }
+        }
+        if (activeConversationId) await appendConversationMessage(activeConversationId, session.user.id, "user", userContent);
+      } catch (historyError) {
+        setError("Your message can still be sent, but cloud chat history is not ready. Apply the Supabase database migration to enable saved chats.");
+      }
+    }
     try {
       const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ messages: next }) });
       const body = await response.text(); let result;
@@ -160,6 +216,14 @@ function App() {
       if (!response.ok) throw new Error(result.error || "The AI service is unavailable.");
       if (!result.reply) throw new Error("The AI server did not return a reply.");
       setMessages([...next, { role: "assistant", content: result.reply }]);
+      if (activeConversationId && session?.user?.id) {
+        try {
+          await appendConversationMessage(activeConversationId, session.user.id, "assistant", result.reply);
+          setConversations(items => items.map(item => item.id === activeConversationId ? { ...item, updated_at: new Date().toISOString() } : item).sort((a,b) => new Date(b.updated_at) - new Date(a.updated_at)));
+        } catch {
+          setError("The reply arrived, but it could not be added to saved chat history yet.");
+        }
+      }
       if ((voiceOpen || voiceChatOpen) && window.speechSynthesis) {
         const utterance = new SpeechSynthesisUtterance(result.reply);
         utterance.rate = Math.max(0.7, Math.min(1.3, Number(design.voiceSpeed || 1) * (design.voicePersonality === "energetic" ? 1.12 : design.voicePersonality === "calm" ? 0.88 : design.voicePersonality === "professional" ? 0.96 : 1)));
@@ -197,7 +261,7 @@ function App() {
 
   async function signOut() {
     if (supabase) await supabase.auth.signOut();
-    setMessages([]); setPage("AI Chat");
+    setMessages([]); setConversations([]); setConversationId(null); setPage("AI Chat");
   }
 
   if (authChecking) return <div className="auth-loading"><span className="brand-mark">D</span><strong>DivaLiskid AI</strong><span>Loading your workspace…</span></div>;
@@ -208,7 +272,13 @@ function App() {
   return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111", "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed"}}>
     <aside data-sidebar-style={design.sidebar} className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
       <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Back" title="Back"><span aria-hidden="true">←</span><span>Back</span></button></div>
-      <button className="new-chat" onClick={() => { setMessages([]); setPage("AI Chat"); setPendingFiles([]); setSidebarOpen(false); }}>＋ <span>New chat</span></button>
+      <button className="new-chat" onClick={startNewChat}>＋ <span>New chat</span></button>
+      <div className="sidebar-history">
+        <div className="nav-label">RECENT CHATS</div>
+        {historyLoading && <div className="history-empty">Loading saved chats…</div>}
+        {!historyLoading && conversations.length === 0 && <div className="history-empty">Your saved conversations will appear here.</div>}
+        {conversations.map(item => <button key={item.id} className={conversationId === item.id ? "history-item selected" : "history-item"} onClick={() => openSavedConversation(item)} title={item.title}>{item.title}</button>)}
+      </div>
       {[...new Set(tools.map(item => item.group))].map(group => <React.Fragment key={group}>
         <div className="nav-label">{group}</div>
         <nav className="side-nav">{tools.filter(item => item.group === group).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}</nav>
