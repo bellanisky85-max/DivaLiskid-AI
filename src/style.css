@@ -462,3 +462,31 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
   .sidebar[data-sidebar-style="minimal"] .nav-label,.sidebar[data-sidebar-style="minimal"] .new-chat span,.sidebar[data-sidebar-style="minimal"] .side-nav button:not(.selected){font-size:10px}
   .sidebar[data-sidebar-style="minimal"] .side-nav button{justify-content:flex-start}
 }
+
+
+/* Mobile-first voice controls: compact buttons and a contained recorder panel */
+.voice-tools{gap:5px;min-width:0}
+.voice-tool-recorder,.voice-tool-notes,.voice-tool-live{width:36px;height:36px;flex:0 0 36px;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.voice-tool-recorder:active,.voice-tool-notes:active,.voice-tool-live:active{transform:scale(.94)}
+.voice-tool-recorder svg,.voice-tool-notes svg,.voice-tool-live svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.voice-tool-recorder{background:#171717;color:#fff}
+.voice-tool-notes{background:#e8f1ff;color:#1769d2}
+.voice-tool-live{background:#eee7ff;color:#7545d8}
+.voice-tool-panel{width:min(320px,calc(100vw - 28px));max-height:min(42vh,330px);padding:12px;right:0;bottom:calc(100% + 8px);overflow-y:auto;overscroll-behavior:contain}
+.voice-tool-panel audio{max-width:100%;height:34px}
+.voice-tool-panel-head{position:sticky;top:-12px;padding:4px 0 8px;background:#fff;z-index:1}
+.voice-tool-status{font-size:12px}
+.voice-tool-primary,.voice-tool-secondary,.voice-tool-actions button{min-height:36px;padding:8px 12px;font-size:12px;cursor:pointer}
+.voice-tool-panel button:disabled{opacity:.5;cursor:not-allowed}
+.voice-note-row{min-width:0;flex-wrap:wrap}
+.composer{min-width:0;gap:6px}
+.composer textarea{min-width:40px}
+.send-button{cursor:pointer;flex-shrink:0}
+@media(max-width:420px){
+ .voice-tools{gap:3px}
+ .voice-tool-recorder,.voice-tool-notes,.voice-tool-live{width:32px;height:32px;flex-basis:32px}
+ .voice-tool-recorder svg,.voice-tool-notes svg,.voice-tool-live svg{width:17px;height:17px}
+ .composer{gap:4px;padding:6px}
+ .attach-button{width:30px;flex-basis:30px}
+ .voice-tool-panel{width:min(300px,calc(100vw - 24px))}
+}

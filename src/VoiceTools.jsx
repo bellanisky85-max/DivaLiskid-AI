@@ -148,9 +148,9 @@ export default function VoiceTools({ supabase, session, setMessage, onLiveVoice 
   }
 
   return <div className="voice-tools">
-    <button type="button" className="voice-tool-recorder" title="Voice recorder" aria-label="Voice recorder" onClick={() => openPanel("recorder")}>●</button>
-    <button type="button" className="voice-tool-notes" title="Voice notes" aria-label="Voice notes" onClick={() => openPanel("notes")}>▥</button>
-    <button type="button" className="voice-tool-live" title="Live AI voice chat" aria-label="Live AI voice chat" onClick={onLiveVoice}><span>〰</span></button>
+    <button type="button" className="voice-tool-recorder" title="Open voice recorder" aria-label="Open voice recorder" onClick={() => openPanel("recorder")}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg></button>
+    <button type="button" className="voice-tool-notes" title="Open voice notes" aria-label="Open voice notes" onClick={() => openPanel("notes")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg></button>
+    <button type="button" className="voice-tool-live" title="Start live AI voice chat" aria-label="Start live AI voice chat" onClick={onLiveVoice}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l2-5 4 10 3-8 2 6 2-3h3"/></svg></button>
     {panel && <section className={"voice-tool-panel " + (panel === "recorder" ? "recorder-panel" : "notes-panel")} aria-label={panel === "recorder" ? "Voice recorder controls" : "Saved voice notes"}>
       <div className="voice-tool-panel-head"><strong>{panel === "recorder" ? "Voice recorder" : "Voice notes"}</strong><button type="button" onClick={() => { if (recording) stopRecording(); setPanel(""); }}>×</button></div>
       {panel === "recorder" ? <>

@@ -84,7 +84,7 @@ Your name is DivaLiskid AI.`
             body: JSON.stringify({
               model: openAIModel,
               messages: messagesForAI,
-              max_tokens: 1600
+              max_tokens: 16384
             })
           });
           if (aiResponse.ok) {
@@ -104,7 +104,7 @@ Your name is DivaLiskid AI.`
             body: JSON.stringify({
               model: "openrouter/free",
               messages: messagesForAI,
-              max_tokens: 1600
+              max_tokens: 16384
             })
           });
           selectedEngine = "DivaLiskid free AI router";
