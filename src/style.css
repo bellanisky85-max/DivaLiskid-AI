@@ -841,3 +841,77 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
 .voice-send{background:#202123;color:#fff}
 .voice-send:disabled{opacity:.55}
 .voice-inline-status{flex-basis:100%;font-size:10px;color:#555}
+
+
+/* HARD FIX: make the top brand bar and chat composer span the device viewport,
+   not merely the width of a centered chat column. */
+.app-shell,
+.app-shell > .app-content{
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+}
+.app-shell > .app-content > .app-topbar{
+  width:100vw!important;
+  max-width:100vw!important;
+  min-width:100vw!important;
+  margin-left:calc(50% - 50vw)!important;
+  margin-right:calc(50% - 50vw)!important;
+  padding-left:max(10px,env(safe-area-inset-left))!important;
+  padding-right:max(10px,env(safe-area-inset-right))!important;
+  box-sizing:border-box!important;
+  flex:0 0 56px!important;
+}
+.app-shell > .app-content > .app-topbar .topbar-brand{
+  display:flex!important;
+  flex:1 1 0!important;
+  width:auto!important;
+  min-width:0!important;
+}
+.app-shell > .app-content > .page-main.chat-page{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+}
+.app-shell .page-main.chat-page > .chat-workspace{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:0!important;
+  box-sizing:border-box!important;
+}
+.app-shell .page-main.chat-page > .chat-workspace > .composer-area{
+  display:block!important;
+  flex:0 0 auto!important;
+  width:100vw!important;
+  max-width:100vw!important;
+  min-width:100vw!important;
+  margin-left:calc(50% - 50vw)!important;
+  margin-right:calc(50% - 50vw)!important;
+  padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;
+  box-sizing:border-box!important;
+}
+.app-shell .page-main.chat-page .composer-area > .composer-premium{
+  display:flex!important;
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  margin:0!important;
+  box-sizing:border-box!important;
+}
+.app-shell .page-main.chat-page .composer-area > .composer-premium > textarea{
+  flex:1 1 auto!important;
+  width:100%!important;
+  min-width:0!important;
+}
