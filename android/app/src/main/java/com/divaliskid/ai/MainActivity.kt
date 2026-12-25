@@ -1,10 +1,15 @@
 package com.divaliskid.ai
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -52,9 +57,27 @@ class MainActivity : Activity() {
 
         val voiceButton = Button(this).apply {
             text = "Set up voice assistant"
-            setOnClickListener { status.text = "Voice assistant interface is ready. Native wake-word and speech engines are not connected yet." }
+            setOnClickListener {
+                requestCorePermissions()
+                status.text = "Permission setup started. The Hey DivaLiskid wake-word engine still needs to be connected."
+            }
         }
         page.addView(voiceButton, params(top = 12))
+
+        val appAwarenessButton = Button(this).apply {
+            text = "Configure app awareness"
+            setOnClickListener {
+                status.text = "Android will open Usage Access settings. Choose DivaLiskid AI only if you want to enable app-awareness features."
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }
+        }
+        page.addView(appAwarenessButton, params(top = 8))
+
+        val screenButton = Button(this).apply {
+            text = "Approve a screen-sharing session"
+            setOnClickListener { requestScreenCaptureConsent() }
+        }
+        page.addView(screenButton, params(top = 8))
 
         val webButton = Button(this).apply {
             text = "Open DivaLiskid AI workspace"
@@ -66,11 +89,52 @@ class MainActivity : Activity() {
         page.addView(webButton, params(top = 8))
 
         page.addView(section("PERMISSION SETUP"))
-        page.addView(label("Permissions will be requested only when their feature is enabled and the Android system requires approval. Screen capture and app-awareness sessions must remain visible and controllable by you.", 13, muted, false, 5))
-        page.addView(label("No background screen recording or hidden access is performed by this setup screen.", 12, muted, false, 10))
+        page.addView(label("The voice setup requests microphone and notification permissions together when they are not already granted. App awareness uses Android's separate Usage Access settings. Screen capture uses Android's own consent prompt each time a session is started.", 13, muted, false, 5))
+        page.addView(label("Approving a permission does not start recording. A future screen-sharing session must show a visible indicator and remain stoppable by you. No hidden recording or background monitoring is performed.", 12, muted, false, 10))
 
         page.addView(label("DivaLiskid AI · Android companion app shell", 11, muted, false, 28))
         setContentView(scroll)
+    }
+
+
+    private fun requestCorePermissions() {
+        val requested = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 33) requested.add(Manifest.permission.POST_NOTIFICATIONS)
+        val missing = requested.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty()) {
+            status.text = "Microphone and notification permissions are already granted on this device."
+            return
+        }
+        requestPermissions(missing.toTypedArray(), 2101)
+    }
+
+    private fun requestScreenCaptureConsent() {
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        startActivityForResult(manager.createScreenCaptureIntent(), 2102)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2101) {
+            val allGranted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+            status.text = if (allGranted) {
+                "Requested voice and notification permissions are granted. The wake-word engine is still awaiting implementation."
+            } else {
+                "One or more permissions were not granted. You can enable them later in Android settings."
+            }
+        }
+    }
+
+    @Deprecated("Android screen-capture consent callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 2102) {
+            status.text = if (resultCode == RESULT_OK && data != null) {
+                "Screen-sharing consent was approved. No recording has started; the screen-session engine is not connected yet."
+            } else {
+                "Screen-sharing was not approved. No screen activity was captured."
+            }
+        }
     }
 
     private fun section(text: String): TextView = label(text, 11, muted, true, 24)
