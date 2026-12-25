@@ -1,12 +1,16 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 export default function Browser() {
   const [address, setAddress] = useState("");
   const [currentUrl, setCurrentUrl] = useState("");
   const [tabs, setTabs] = useState([{ id: 1, title: "New Tab", url: "" }]);
   const [activeTab, setActiveTab] = useState(1);
-  const [bookmarks, setBookmarks] = useState([]);
-  const [history, setHistory] = useState([]);
+  const [bookmarks, setBookmarks] = useState(() => { try { return JSON.parse(localStorage.getItem("divaliskid-browser-bookmarks") || "[]"); } catch { return []; } });
+  const [history, setHistory] = useState(() => { try { return JSON.parse(localStorage.getItem("divaliskid-browser-history") || "[]"); } catch { return []; } });
+  const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => { localStorage.setItem("divaliskid-browser-bookmarks", JSON.stringify(bookmarks)); }, [bookmarks]);
+  useEffect(() => { localStorage.setItem("divaliskid-browser-history", JSON.stringify(history.slice(0, 100))); }, [history]);
   const active = tabs.find(tab => tab.id === activeTab);
 
   function navigate(value) {
@@ -37,9 +41,9 @@ export default function Browser() {
       <form className="browser-address" onSubmit={event => { event.preventDefault(); navigate(address); }}>
         <span className="browser-lock">⌕</span><input value={address} onChange={event => setAddress(event.target.value)} placeholder="Search Google or enter a website address"/><button type="submit">Go</button>
       </form>
-      <div className="browser-actions"><button onClick={() => { if (currentUrl) history.length && setHistory(items => items); }}>↻ Refresh</button><button onClick={saveBookmark}>☆ Bookmark</button><button onClick={() => currentUrl && window.open(currentUrl, "_blank", "noopener,noreferrer")}>Open separately ↗</button></div>
+      <div className="browser-actions"><button onClick={() => { if (currentUrl) setReloadToken(value => value + 1); }} disabled={!currentUrl}>↻ Refresh</button><button onClick={saveBookmark}>☆ Bookmark</button><button onClick={() => currentUrl && window.open(currentUrl, "_blank", "noopener,noreferrer")}>Open separately ↗</button></div>
     </div>
-    <div className="browser-viewer">{currentUrl ? <iframe key={currentUrl} src={currentUrl} title="DivaLiskid Browser" referrerPolicy="strict-origin-when-cross-origin" allow="fullscreen"/> : <div className="browser-home"><div className="browser-logo">D</div><h1>Explore the web</h1><p>Search for anything or enter a website address above.</p><div className="browser-shortcuts"><button onClick={() => navigate("https://www.google.com")}>Google</button><button onClick={() => navigate("https://www.wikipedia.org")}>Wikipedia</button><button onClick={() => navigate("https://www.youtube.com")}>YouTube</button></div></div>}</div>
+    <div className="browser-viewer">{currentUrl ? <iframe key={currentUrl + "-" + reloadToken} src={currentUrl} title="DivaLiskid Browser" referrerPolicy="strict-origin-when-cross-origin" allow="fullscreen"/> : <div className="browser-home"><div className="browser-logo">D</div><h1>Explore the web</h1><p>Search for anything or enter a website address above.</p><div className="browser-shortcuts"><button onClick={() => navigate("https://www.google.com")}>Google</button><button onClick={() => navigate("https://www.wikipedia.org")}>Wikipedia</button><button onClick={() => navigate("https://www.youtube.com")}>YouTube</button></div></div>}</div>
     <div className="browser-footer"><div><strong>Bookmarks</strong>{bookmarks.length ? bookmarks.slice(0,4).map(item => <button key={item.url} onClick={() => navigate(item.url)}>{item.title}</button>) : <span>None yet</span>}</div><div><strong>Recent</strong>{history.length ? history.slice(0,4).map(item => <button key={item.url} onClick={() => navigate(item.url)}>{item.title}</button>) : <span>No recent pages</span>}</div><small>Some websites block in-app display. Internet data is supplied by your network provider.</small></div>
   </section>;
 }
