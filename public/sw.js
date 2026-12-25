@@ -1,5 +1,5 @@
-const SHELL_CACHE = "divaliskid-shell-v2";
-const ASSET_CACHE = "divaliskid-assets-v2";
+const SHELL_CACHE = "divaliskid-shell-v3";
+const ASSET_CACHE = "divaliskid-assets-v3";
 const SHELL_FILES = ["/", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", event => {
@@ -29,7 +29,7 @@ self.addEventListener("fetch", event => {
     event.respondWith(caches.open(ASSET_CACHE).then(async cache => {
       const cached = await cache.match(request);
       try {
-        const response = await fetch(request, { cache: "no-cache" });
+        const response = await fetch(request, { cache: "reload" });
         if (response.ok && response.type === "basic") await cache.put(request, response.clone());
         return response;
       } catch {
