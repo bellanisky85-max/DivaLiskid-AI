@@ -145,7 +145,11 @@ function App() {
       setMessages([...next, { role: "assistant", content: result.reply }]);
       if ((voiceOpen || voiceChatOpen) && window.speechSynthesis) {
         const utterance = new SpeechSynthesisUtterance(result.reply);
-        utterance.rate = Number(design.voiceSpeed || 1);\n        const voices = window.speechSynthesis.getVoices();\n        const chosenVoice = voices.find(v => design.voiceType === "feminine" ? /female|woman/i.test(v.name) : design.voiceType === "masculine" ? /male|man/i.test(v.name) : false);\n        if (chosenVoice) utterance.voice = chosenVoice;\n        window.speechSynthesis.cancel();
+        utterance.rate = Number(design.voiceSpeed || 1);
+        const voices = window.speechSynthesis.getVoices();
+        const chosenVoice = voices.find(v => design.voiceType === "feminine" ? /female|woman/i.test(v.name) : design.voiceType === "masculine" ? /male|man/i.test(v.name) : false);
+        if (chosenVoice) utterance.voice = chosenVoice;
+        window.speechSynthesis.cancel();
         if (voiceChatOpen) utterance.onend = () => { if (voiceChatActive) startVoice(); };
         window.speechSynthesis.speak(utterance);
       }
@@ -224,7 +228,8 @@ function App() {
           </div>
         </section>}
 
-        {page === "Chat & Style Studio" && <DesignStudio design={design} onApply={setDesign}/>}\n        {page === "Browser" && <Browser/>}
+        {page === "Chat & Style Studio" && <DesignStudio design={design} onApply={setDesign}/>}
+        {page === "Browser" && <Browser/>}
         {page === "Wallet" && <Wallet/>}
         {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard design={design}/>}
         {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Phone Verification")}>Verify phone number</button><button className="secondary-feature-button" onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
