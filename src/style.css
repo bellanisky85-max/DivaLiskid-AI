@@ -547,3 +547,7 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
  .attach-button,.send-button{width:30px;height:30px;flex-basis:30px}
  .voice-inline-recorder{left:4px;right:4px}
 }
+
+
+/* Anchor the compact recorder strip to the chat composer, not the page. */
+.composer{position:relative}
