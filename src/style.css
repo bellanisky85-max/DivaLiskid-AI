@@ -308,3 +308,30 @@ body,.app-shell,.app-content,.page-main{color:#050505;background:#fff}
 .feature-note{padding:12px;border-left:3px solid #8d73d0;background:#302b39;color:#d4ccdf!important;font-size:12px!important}
 .secondary-feature-button{border:1px solid #63567e!important;background:#34303c!important;color:#e8defc!important}
 @media(max-width:560px){.hub-grid{grid-template-columns:1fr}.feature-hub h1{font-size:25px}.hub-card{min-height:125px}}
+
+
+/* Three distinct compact audio tools inside the chat composer */
+.composer{position:relative}
+.voice-tools{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.voice-tool-recorder,.voice-tool-notes,.voice-tool-live{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border:0;border-radius:50%;font-size:17px;font-weight:800}
+.voice-tool-recorder{background:#111;color:#fff;font-size:15px}
+.voice-tool-notes{background:#e5f0ff;color:#1769d2;font-size:20px}
+.voice-tool-live{background:#eee7ff;color:#7545d8;font-size:21px}
+.voice-tool-live span{display:block;line-height:1}
+.voice-tool-panel{position:absolute;z-index:30;right:8px;bottom:calc(100% + 10px);width:min(340px,calc(100vw - 42px));max-height:55vh;overflow:auto;padding:13px;border:1px solid #ddd;border-radius:15px;background:#fff;color:#171717;box-shadow:0 8px 35px #0002}
+.voice-tool-panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.voice-tool-panel-head strong{font-size:13px}
+.voice-tool-panel-head button{width:28px;height:28px;border:0;border-radius:50%;background:#f1f1f1;color:#222;font-size:19px}
+.voice-tool-status{margin:6px 0 10px;color:#555;font-size:11px;line-height:1.5}
+.voice-tool-primary,.voice-tool-secondary,.voice-tool-actions button{padding:8px 12px;border:0;border-radius:9px;background:#111;color:#fff;font-size:11px;font-weight:700}
+.voice-tool-secondary{margin-top:7px;background:#eee;color:#222}
+.voice-tool-actions{display:flex;align-items:center;gap:8px;margin:9px 0}
+.voice-tool-actions span{color:#b42318;font-size:11px;font-weight:700}
+.voice-tool-panel audio{display:block;width:100%;height:36px;margin:9px 0}
+.voice-tool-transcript{max-height:90px;overflow:auto;padding:8px;border-radius:8px;background:#f4f4f4;color:#333;font-size:11px;line-height:1.5;white-space:pre-wrap}
+.voice-note-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.voice-note-row{display:flex;align-items:center;gap:5px;padding:6px;border:1px solid #eee;border-radius:8px;font-size:10px}
+.voice-note-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.voice-note-row button{padding:5px 7px;border:0;border-radius:6px;background:#e5f0ff;color:#1769d2;font-size:10px}
+.voice-tool-panel small{display:block;margin-top:10px;color:#777;font-size:9px;line-height:1.5}
+@media(max-width:390px){.voice-tools{gap:4px}.voice-tool-recorder,.voice-tool-notes,.voice-tool-live{width:30px;height:30px;flex-basis:30px}.composer{gap:4px;padding:6px}}
