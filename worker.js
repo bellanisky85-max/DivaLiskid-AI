@@ -347,6 +347,91 @@ function applyDivaUnifiedDiff(source, patch, allowedPaths) {
   return files;
 }
 
+
+async function applyDivaProposalAndOpenDraft(request, env, body) {
+  const supabaseUrl = env.VITE_SUPABASE_URL, supabaseKey = env.VITE_SUPABASE_ANON_KEY;
+  const auth = request.headers.get("Authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!token) return Response.json({ error: "Please sign in first." }, { status: 401 });
+  if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
+  const check = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
+  if (!check.ok) return Response.json({ error: "Your session is invalid. Please sign in again." }, { status: 401 });
+  const user = await check.json();
+  if (user?.app_metadata?.role !== "admin") return Response.json({ error: "Only an authorized administrator can apply a proposal." }, { status: 403 });
+  if (!env.GITHUB_TOKEN) return Response.json({ error: "GitHub write access is not configured. Add GITHUB_TOKEN as a Cloudflare runtime Secret with Contents read/write, Pull requests read/write, and Metadata read-only permissions." }, { status: 503 });
+  const patch = typeof body.patch === "string" ? body.patch : "";
+  const baseCommit = typeof body.baseCommit === "string" ? body.baseCommit : "";
+  const summary = typeof body.summary === "string" ? body.summary.slice(0, 180) : "DivaLiskid AI improvement";
+  if (!patch || patch.length > 30000 || !/^[0-9a-f]{40}$/i.test(baseCommit)) return Response.json({ error: "The proposal diff or base commit is invalid." }, { status: 400 });
+  const repository = String(env.GITHUB_REPOSITORY || "bellanisky85-max/DivaLiskid-AI");
+  const baseBranch = String(env.GITHUB_BRANCH || "main");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) return Response.json({ error: "Invalid repository setting." }, { status: 500 });
+  const api = "https://api.github.com/repos/" + repository;
+  const gh = { Authorization: "Bearer " + env.GITHUB_TOKEN, Accept: "application/vnd.github+json", "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28" };
+  const currentResponse = await fetch(api + "/commits/" + encodeURIComponent(baseBranch), { headers: gh, signal: AbortSignal.timeout(15000) });
+  if (!currentResponse.ok) return Response.json({ error: "GitHub could not verify the current base branch." }, { status: 502 });
+  const current = await currentResponse.json();
+  if (current.sha !== baseCommit) return Response.json({ error: "This proposal is stale. Inspect the repository and generate a fresh proposal." }, { status: 409 });
+  const treeResponse = await fetch(api + "/git/trees/" + encodeURIComponent(baseCommit) + "?recursive=1", { headers: gh, signal: AbortSignal.timeout(20000) });
+  if (!treeResponse.ok) return Response.json({ error: "GitHub could not read the proposal base tree." }, { status: 502 });
+  const tree = await treeResponse.json();
+  const preferred = ["src/SelfImprovementWorkspace.jsx", "src/FeatureSuite.jsx", "src/App.jsx", "src/feature-suite.css", "worker.js", "tests/worker.test.js", "package.json"];
+  const entries = new Map((tree.tree || []).filter(x => x && x.type === "blob").map(x => [x.path, x]));
+  const allowed = new Set(preferred.filter(path => entries.has(path)));
+  const touched = [...patch.matchAll(/^--- a\/(.+)$/gm)].map(m => m[1].trim());
+  if (!touched.length || touched.some(path => !allowed.has(path))) return Response.json({ error: "The diff contains a file outside the approved allowlist." }, { status: 422 });
+  const source = new Map();
+  for (const path of [...new Set(touched)]) {
+    const response = await fetch(api + "/git/blobs/" + entries.get(path).sha, { headers: gh, signal: AbortSignal.timeout(15000) });
+    if (!response.ok) return Response.json({ error: "Could not read " + path + " from GitHub." }, { status: 502 });
+    const blob = await response.json();
+    const binary = atob(blob.content || "");
+    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    source.set(path, new TextDecoder().decode(bytes));
+  }
+  let changed;
+  try { changed = applyDivaUnifiedDiff(source, patch, allowed); }
+  catch (error) { return Response.json({ error: error.message || "The diff could not be applied safely." }, { status: 422 }); }
+  const branchName = "diva/self-improvement-" + crypto.randomUUID().slice(0, 8);
+  const createRef = await fetch(api + "/git/refs", {
+    method: "POST", headers: gh,
+    body: JSON.stringify({ ref: "refs/heads/" + branchName, sha: baseCommit }),
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!createRef.ok) return Response.json({ error: "Could not create an isolated GitHub branch. Check token permissions." }, { status: 502 });
+  for (const file of changed) {
+    const bytes = new TextEncoder().encode(file.content);
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 32768) binary += String.fromCharCode(...bytes.subarray(offset, offset + 32768));
+    const response = await fetch(api + "/contents/" + file.path.split("/").map(encodeURIComponent).join("/"), {
+      method: "PUT", headers: gh,
+      body: JSON.stringify({ message: "Diva Self-Improvement: update " + file.path, content: btoa(binary), branch: branchName, sha: entries.get(file.path).sha }),
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!response.ok) return Response.json({ error: "The isolated branch exists, but updating " + file.path + " failed. Production remains unchanged; inspect the branch before retrying." }, { status: 502 });
+  }
+  const prResponse = await fetch(api + "/pulls", {
+    method: "POST", headers: gh,
+    body: JSON.stringify({
+      title: ("Diva Self-Improvement: " + summary).slice(0, 240),
+      head: branchName, base: baseBranch, draft: true,
+      body: [
+        "## DivaLiskid AI self-improvement proposal", "", summary, "",
+        "- Applied only to an isolated branch from commit " + baseCommit + ".",
+        "- Diff context and file allowlist were checked before writing.",
+        "- Automated tests and build must pass before review.",
+        "- This draft PR has not been merged or deployed.",
+        "- Production deployment requires separate explicit approval."
+      ].join("\n")
+    }),
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!prResponse.ok) return Response.json({ error: "The isolated branch was updated, but GitHub could not open its draft pull request. Production remains unchanged." }, { status: 502 });
+  const pr = await prResponse.json();
+  return Response.json({ branch: branchName, pullRequest: { number: pr.number, url: pr.html_url, draft: pr.draft }, files: changed.map(f => f.path), baseCommit, productionChanged: false, deployed: false });
+}
+
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -375,6 +460,20 @@ export default {
         return await generateDivaPatch(request, env, body);
       } catch (error) {
         return Response.json({ error: error && error.name === "TimeoutError" ? "Code proposal generation timed out. Please try again." : "Code proposal generation failed. Check repository and AI provider access." }, { status: 500 });
+      }
+    }
+
+
+    if (url.pathname === "/api/self-improvement/apply") {
+      if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
+      try {
+        const raw = await request.text();
+        if (raw.length > 40000) return Response.json({ error: "Apply request is too large." }, { status: 413 });
+        const body = raw ? JSON.parse(raw) : {};
+        if (body.action !== "apply-reviewed-proposal") return Response.json({ error: "Unsupported apply action." }, { status: 400 });
+        return await applyDivaProposalAndOpenDraft(request, env, body);
+      } catch (error) {
+        return Response.json({ error: error?.name === "TimeoutError" ? "GitHub operation timed out. Check the branch before retrying." : "The reviewed proposal could not be applied. Check GitHub access and branch status." }, { status: 500 });
       }
     }
 
