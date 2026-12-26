@@ -21,3 +21,129 @@
 
 /* Persisted runtime model selection */
 .model-runtime-choice{white-space:nowrap;padding:7px 9px;border:1px solid #555a63;border-radius:9px;background:#191b20}.model-runtime-choice input{accent-color:#dce1e8;width:16px;height:16px}.model-row .active-engine-tag{white-space:nowrap;background:#272a30;border-color:#aeb3bc;color:#eef0f3}.featured-engine-option .active-engine-tag{white-space:nowrap}
+
+
+/* App-matched light platinum palette: compact, monochrome, no oversized hero. */
+body,.admin-page{background:#fff!important;color:#202123!important}
+.admin-page{width:100%;max-width:1320px;padding:14px 14px 26px}
+.admin-top{padding:5px 0 13px;border-bottom-color:#e5e5e5}
+.brand-mark{background:#202123;color:#fff;border-radius:10px;width:36px;height:36px;font-size:19px}
+.admin-top span,.eyebrow,.nav-caption{color:#666}
+.admin-top a{color:#333}
+.admin-card,.admin-nav,.admin-stats article{background:#fff;border-color:#e5e5e5;color:#202123}
+.admin-card p,.welcome p{color:#666}
+.admin-nav{background:#f7f7f8;border-color:#e5e5e5}
+.admin-nav button{color:#444}
+.admin-nav button.selected{background:#e7e7e9;color:#111}
+.nav-foot{border-color:#e5e5e5;color:#777}
+.welcome h1,.admin-card h1,.admin-card h2{color:#202123}
+.admin-card button,.welcome button{background:#202123;color:#fff}
+.admin-card button.secondary,.welcome button.secondary{border-color:#d5d5d8;background:#fff;color:#202123}
+.section-card{background:#fff}
+.tile-icon{background:#f0f0f1;color:#202123}
+.admin-stats small,.admin-stats span{color:#777}
+.admin-stats strong{color:#202123}
+.setup-list button{border-color:#e5e5e5;background:#fff;color:#202123}
+.setup-list button small{color:#777}
+.security-note{border-color:#e5e5e5;background:#f7f7f8;color:#555}
+.status{color:#a32626!important}
+.pending{color:#555}
+.ai-store{gap:13px}
+.engine-inline{display:flex;align-items:center;gap:10px;min-width:0;padding:11px 12px;border:1px solid #dfe1e4;border-radius:12px;background:#f7f7f8}
+.engine-inline-icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:9px;background:#202123;color:#fff;font-weight:900}
+.engine-inline>div{flex:1;min-width:0}
+.engine-inline strong,.engine-inline small{display:block}
+.engine-inline strong{font-size:13px;color:#202123}
+.engine-inline small{margin-top:3px;color:#777;font-size:10px}
+.engine-inline .active-engine-tag{color:#202123;border-color:#c8cbd0;background:#fff}
+.engine-inline-button{padding:6px 9px!important;border:1px solid #d7d9dc!important;background:#fff!important;color:#202123!important;font-size:10px!important}
+.engine-details{padding:12px 14px;border-color:#dfe1e4;background:#f7f7f8;color:#202123}
+.engine-details p,.engine-details span{color:#555}
+.engine-facts{border-color:#e1e1e1}
+.engine-facts b,.engine-facts code{color:#202123}
+.identity-note{color:#666}
+.store-heading{align-items:center}
+.store-heading h2{color:#202123;font-size:18px}
+.store-heading p{color:#666;font-size:11px}
+.provider-connectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.provider-connector{min-width:0;padding:12px;border:1px solid #e1e1e1;border-radius:12px;background:#fff}
+.provider-connector-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.provider-connector-head b{font-size:13px;color:#202123}
+.provider-connector-head span{padding:4px 6px;border:1px solid #d5d7da;border-radius:20px;color:#555;font-size:8px;font-weight:800;letter-spacing:.5px}
+.provider-connector p{min-height:42px;margin:7px 0 10px;color:#666;font-size:10px;line-height:1.5}
+.provider-connector button{padding:7px 10px!important;border:1px solid #202123!important;border-radius:8px!important;background:#202123!important;color:#fff!important;font-size:10px!important}
+.free-models-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.free-models-heading strong,.free-models-heading small{display:block}
+.free-models-heading strong{font-size:12px;color:#202123}
+.free-models-heading small{margin-top:3px;color:#777;font-size:10px}
+.free-model-list{display:grid;gap:6px}
+.free-model-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid #e5e5e5;border-radius:9px;background:#fff}
+.free-model-row>div{min-width:0}
+.free-model-row strong,.free-model-row small{display:block;overflow-wrap:anywhere}
+.free-model-row strong{font-size:11px;color:#202123}
+.free-model-row small{margin-top:3px;color:#777;font-size:9px}
+.connected-label{color:#333;font-size:10px;font-weight:700}
+.store-filters button{border-color:#dedede;background:#fff;color:#444}
+.store-filters button.active{border-color:#202123;background:#202123;color:#fff}
+.store-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.store-model,.featured-engine-option{padding:12px;border:1px solid #e2e2e4!important;border-radius:12px;background:#fff!important;color:#202123}
+.store-model:hover{border-color:#9da1a8}
+.store-model-icon{width:34px;height:34px;border-color:#dedfe1;background:#f0f0f1;color:#202123;font-size:18px}
+.model-source{border-color:#dedfe1;color:#666}
+.store-model h3{margin:9px 0 4px;color:#202123;font-size:13px}
+.store-model>p{color:#666;font-size:10px}
+.model-tags span{background:#f0f0f1;color:#555}
+.store-model-footer{border-top-color:#e7e7e7}
+.store-model-footer>span{color:#666}
+.store-model-footer button{background:#202123;color:#fff}
+.store-model-footer button.added-button{border-color:#c8cbd0;background:#f4f4f4;color:#333}
+.featured-engine-option .store-model-footer{border-top-color:#e5e5e5}
+.main-engine-choice{color:#333}
+.main-engine-choice input{accent-color:#202123}
+.active-engine-tag{border-color:#c8cbd0;background:#f7f7f8;color:#202123}
+.catalog-details{border-color:#e5e5e5;background:#f7f7f8;color:#333}
+.catalog-details code{color:#202123}
+.model-list-heading{border-top-color:#e5e5e5}
+.model-list-heading>strong{color:#202123}
+.model-list-tools>span{color:#666}
+.model-row{border-color:#e5e5e5;background:#fff}
+.model-info strong{color:#202123}
+.model-info span,.model-info small{color:#666}
+.model-actions .danger-button,.model-list-tools .danger-button{border-color:#e0cfd0!important;background:#fff!important;color:#a32626!important}
+.model-form{border-color:#e5e5e5;background:#f7f7f8}
+.model-form label,.model-form legend{color:#333}
+.model-form input:not([type=checkbox]){border-color:#d9d9d9;background:#fff;color:#202123}
+.model-form fieldset{border-color:#ddd}
+.model-form .form-hint{color:#666}
+.empty-models{border-color:#ddd;background:#fafafa}
+.empty-models strong{color:#202123}
+.empty-models p{color:#666}
+.admin-top-menu{display:none;padding:7px 10px!important;border:1px solid #d9d9d9!important;border-radius:9px!important;background:#fff!important;color:#202123!important;font-size:11px!important}
+.admin-nav-backdrop{display:none}
+@media(max-width:800px){
+ .admin-shell{display:block;padding-top:14px}
+ .admin-top-menu{display:inline-flex;align-items:center;gap:5px}
+ .admin-top a{font-size:10px}
+ .admin-nav{position:fixed!important;display:flex!important;flex-direction:column!important;align-items:stretch;top:12px;bottom:12px;left:12px;width:min(290px,calc(100vw - 24px));height:auto;max-height:none;overflow-y:auto;z-index:120;padding:13px;border:1px solid #ddd;border-radius:14px;background:#fff;box-shadow:0 15px 45px #0003;transform:translateX(-120%);transition:transform .2s}
+ .admin-nav.mobile-open{transform:translateX(0)}
+ .admin-nav button{width:100%;justify-content:flex-start}
+ .admin-nav-backdrop{display:block;position:fixed;inset:0;z-index:110;border:0;background:#0006}
+ .admin-stats{grid-template-columns:1fr}
+ .setup-list{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+ .admin-page{padding:10px 10px 22px}
+ .admin-top{gap:8px}
+ .admin-top a{display:none}
+ .welcome{align-items:center}
+ .welcome h1{font-size:21px}
+ .section-card{padding:14px}
+ .section-title{margin-bottom:14px}
+ .provider-connectors{grid-template-columns:1fr}
+ .store-grid{grid-template-columns:1fr}
+ .store-model>p{min-height:0}
+ .engine-inline{flex-wrap:wrap}
+ .engine-inline>div{flex:1 1 calc(100% - 55px)}
+ .engine-inline .active-engine-tag{margin-left:44px}
+ .model-list-tools{width:100%}
+}
