@@ -184,6 +184,88 @@ async function handleRuntime(request, env) {
   return json({ error: "Not found." }, 404);
 }
 
+
+async function handleAdminWorkspace(request, env, user) {
+  const url = new URL(request.url);
+  if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
+  if (url.pathname === "/api/admin/overview") {
+    const [users, conversations, messages, models, audit] = await Promise.all([
+      fetch(env.VITE_SUPABASE_URL + "/auth/v1/admin/users?page=1&per_page=1", { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY }, signal: AbortSignal.timeout(12000) }),
+      dbRequest(env, "diva_conversations?select=id", { method: "HEAD", headers: { Prefer: "count=exact" } }),
+      dbRequest(env, "diva_messages?select=id", { method: "HEAD", headers: { Prefer: "count=exact" } }),
+      dbRequest(env, "diva_ai_models?select=id", { method: "HEAD", headers: { Prefer: "count=exact" } }),
+      dbRequest(env, "diva_admin_audit_log?select=id", { method: "HEAD", headers: { Prefer: "count=exact" } })
+    ]);
+    const readCount = response => {
+      const range = response.headers.get("content-range") || "";
+      const total = range.split("/").pop();
+      return total && total !== "*" ? Number(total) : null;
+    };
+    let userCount = null;
+    if (users.ok) { const data = await users.json(); userCount = Number(data.total ?? data.users?.length ?? 0); }
+    return json({
+      users: userCount,
+      conversations: conversations.ok ? readCount(conversations) : null,
+      messages: messages.ok ? readCount(messages) : null,
+      models: models.ok ? readCount(models) : null,
+      auditEvents: audit.ok ? readCount(audit) : null,
+      checkedAt: new Date().toISOString()
+    });
+  }
+  if (url.pathname === "/api/admin/users") {
+    const page = Math.max(1, Math.min(100, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
+    const response = await fetch(env.VITE_SUPABASE_URL + "/auth/v1/admin/users?page=" + page + "&per_page=100", {
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY },
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) return json({ error: "Could not load the account directory from Supabase Auth." }, 502);
+    const payload = await response.json();
+    const users = (Array.isArray(payload.users) ? payload.users : []).map(item => ({
+      id: item.id, createdAt: item.created_at || null, lastSignInAt: item.last_sign_in_at || null,
+      confirmed: Boolean(item.email_confirmed_at || item.phone_confirmed_at),
+      disabled: Boolean(item.banned_until && new Date(item.banned_until).getTime() > Date.now()),
+      role: item.app_metadata?.role === "admin" ? "Administrator" : "User"
+    }));
+    return json({ users, page, hasMore: users.length === 100 });
+  }
+  if (url.pathname === "/api/admin/usage") {
+    const [conversations, messages] = await Promise.all([
+      dbRequest(env, "diva_conversations?select=id,created_at&order=created_at.desc&limit=100", {}),
+      dbRequest(env, "diva_messages?select=id,role,created_at&order=created_at.desc&limit=100", {})
+    ]);
+    if (!conversations.ok || !messages.ok) return json({ error: "Usage records are unavailable. Confirm the app data migration is applied." }, 502);
+    const c = await conversations.json(), m = await messages.json();
+    const byDay = {};
+    for (const row of [...c, ...m]) {
+      const day = String(row.created_at || "").slice(0, 10);
+      if (day) byDay[day] = (byDay[day] || 0) + 1;
+    }
+    return json({ recentConversations: c.length, recentMessages: m.length, dailyActivity: Object.entries(byDay).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,14).map(([date,events])=>({date,events})) });
+  }
+  if (url.pathname === "/api/admin/audit") {
+    const response = await dbRequest(env, "diva_admin_audit_log?select=id,actor_user_id,action,target_type,target_id,details,created_at&order=created_at.desc&limit=100");
+    if (!response.ok) return json({ error: "Could not load administrator audit history." }, 502);
+    return json({ events: await response.json() });
+  }
+  if (url.pathname === "/api/admin/configuration") {
+    const [selection, models] = await Promise.all([
+      readSelectedModel(env),
+      dbRequest(env, "diva_ai_models?select=id,name,provider,enabled,source&order=created_at.asc")
+    ]);
+    if (!models.ok) return json({ error: "Could not read application configuration." }, 502);
+    const list = await models.json();
+    return json({
+      mainEngine: selection ? { id: selection.id, name: selection.name, provider: selection.provider, model: selection.model } : { id: "diva-native", name: "DivaLiskid Model Engine", provider: "Cloudflare Workers AI", model: "@cf/google/gemma-4-26b-a4b-it" },
+      optionalModels: list.map(({id,name,provider,enabled,source})=>({id,name,provider,enabled,source})),
+      controls: { ownerManagedProviders: true, credentialsStoredEncrypted: true, ordinaryUsersCanConfigureProviders: false }
+    });
+  }
+  if (url.pathname === "/api/admin/integration-status") {
+    return json({ mediaJobs: { available: false, reason: "No media-job table or connected media-job service is configured yet." }, devices: { available: false, reason: "No device-enrollment/session table is configured yet." } });
+  }
+  return json({ error: "Not found." }, 404);
+}
+
 async function handleAiModels(request, env, user) {
   const url = new URL(request.url);
   const idMatch = url.pathname.match(/^\/api\/admin\/ai-models\/([0-9a-f-]{36})$/i);
@@ -391,10 +473,10 @@ export default {
       catch { return json({ error: "The selected runtime model could not be loaded or executed." }, 500); }
     }
     if (url.pathname.startsWith("/api/")) {
-      if (!url.pathname.startsWith("/api/admin/ai-models")) return json({ error: "Not found." }, 404);
+      if (!url.pathname.startsWith("/api/admin/")) return json({ error: "Not found." }, 404);
       const auth = await requireAdmin(request, env);
       if (auth.error) return auth.error;
-      try { return await handleAiModels(request, env, auth.user); }
+      try { if (url.pathname.startsWith("/api/admin/ai-models")) return await handleAiModels(request, env, auth.user); return await handleAdminWorkspace(request, env, auth.user); }
       catch { return json({ error: "The admin model service encountered an error. Please retry." }, 500); }
     }
     return env.ASSETS.fetch(request);
