@@ -1,12 +1,16 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { supabase } from "./supabase.js";
 
+const REPOSITORIES_PATH = "/api/github/repositories";
 const API_PATH = "/api/self-improvement/inspect";
 const PROPOSAL_PATH = "/api/self-improvement/proposal";
 const APPLY_PATH = "/api/self-improvement/apply";
 
 export default function SelfImprovementWorkspace() {
   const [loading, setLoading] = useState(false);
+  const [repositories, setRepositories] = useState([]);
+  const [selectedRepository, setSelectedRepository] = useState("");
+  const [repositoryLoading, setRepositoryLoading] = useState(false);
   const [report, setReport] = useState("");
   const [files, setFiles] = useState([]);
   const [commit, setCommit] = useState("");
@@ -25,12 +29,31 @@ export default function SelfImprovementWorkspace() {
     return data.session.access_token;
   }
 
+
+  async function loadRepositories() {
+    if (repositoryLoading) return;
+    setRepositoryLoading(true); setError("");
+    try {
+      const token = await accessToken();
+      const response = await fetch(REPOSITORIES_PATH, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: "{}" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "GitHub repositories could not be loaded.");
+      const items = Array.isArray(result.repositories) ? result.repositories : [];
+      setRepositories(items);
+      setSelectedRepository(current => current || result.defaultRepository || items[0]?.full_name || "");
+      setStatus(items.length + " accessible GitHub repositories found.");
+    } catch (err) { setError(err.message || "Unable to load GitHub repositories."); }
+    finally { setRepositoryLoading(false); }
+  }
+
+  useEffect(() => { loadRepositories(); }, []);
+
   async function inspectRepository() {
     if (loading || proposalLoading) return;
     setLoading(true); setError(""); setStatus("Connecting to the repository…"); setReport("");
     try {
       const token = await accessToken();
-      const response = await fetch(API_PATH, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "inspect" }) });
+      const response = await fetch(API_PATH, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "inspect", repository: selectedRepository }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Repository inspection could not be completed.");
       setReport(result.report || "Inspection completed without a report.");
@@ -47,7 +70,7 @@ export default function SelfImprovementWorkspace() {
     setProposalLoading(true); setError(""); setStatus("Reading current source and preparing a reviewable diff…"); setProposal(null);
     try {
       const token = await accessToken();
-      const response = await fetch(PROPOSAL_PATH, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "propose", task }) });
+      const response = await fetch(PROPOSAL_PATH, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify({ action: "propose", task, repository: selectedRepository }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "A code proposal could not be generated.");
       setProposal(result);
@@ -67,7 +90,7 @@ export default function SelfImprovementWorkspace() {
       const response = await fetch(APPLY_PATH, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({ action: "apply-reviewed-proposal", patch: proposal.patch, baseCommit: proposal.baseCommit, summary: proposal.summary })
+        body: JSON.stringify({ action: "apply-reviewed-proposal", patch: proposal.patch, baseCommit: proposal.baseCommit, summary: proposal.summary, repository: proposal.repository || selectedRepository, baseBranch: proposal.baseBranch || proposal.branch })
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "The proposal could not be applied.");
@@ -84,8 +107,19 @@ export default function SelfImprovementWorkspace() {
       <div className="self-improve-kicker">DIVA SELF-IMPROVEMENT ENGINE</div>
       <h2>Let Diva inspect and improve its own codebase</h2>
       <p>Inspect the actual GitHub repository, then ask Diva to prepare a focused code-change proposal from the current source.</p>
+      <div className="self-improve-repository-picker">
+        <label htmlFor="diva-github-repository">GitHub repository</label>
+        <div className="self-improve-repository-controls">
+          <select id="diva-github-repository" value={selectedRepository} onChange={event => setSelectedRepository(event.target.value)} disabled={repositoryLoading || repositories.length === 0}>
+            {repositories.length === 0 && <option value="">No repositories loaded</option>}
+            {repositories.map(repo => <option key={repo.full_name} value={repo.full_name}>{repo.full_name}{repo.private ? " · private" : ""}{repo.permissions?.push ? " · write" : " · read-only"}</option>)}
+          </select>
+          <button type="button" onClick={loadRepositories} disabled={repositoryLoading}>{repositoryLoading ? "Loading…" : "Refresh"}</button>
+        </div>
+        <small>{repositories.length} repositories available to this GitHub token. Write actions require repository write permission.</small>
+      </div>
       <div className="self-improve-boundary"><strong>Approval boundary:</strong> this stage is proposal-only. It cannot write to GitHub, create commits, merge changes or deploy. Proposed lines must be reviewed and tested before a later approval step.</div>
-      <button className="self-improve-run" onClick={inspectRepository} disabled={loading || proposalLoading}>{loading ? "Inspecting repository…" : "Inspect DivaLiskid AI repository"}</button>
+      <button className="self-improve-run" onClick={inspectRepository} disabled={loading || proposalLoading || !selectedRepository}>{loading ? "Inspecting repository…" : "Inspect selected repository"}</button>
       {status && <p className="self-improve-status" role="status">{status}</p>}
       {error && <div className="self-improve-error" role="alert">{error}</div>}
     </div>
@@ -93,7 +127,7 @@ export default function SelfImprovementWorkspace() {
       <div className="self-improve-report-head"><div><span>CODE IMPROVEMENT PROPOSAL</span><h3>What should Diva improve?</h3></div><span className="self-improve-readonly">No live edits</span></div>
       <label className="self-improve-task-label" htmlFor="diva-improve-task">Describe the feature or fix</label>
       <textarea id="diva-improve-task" className="self-improve-task" value={task} onChange={event => setTask(event.target.value)} maxLength={2000} placeholder="Example: Improve the self-improvement workspace so I can review proposed changes clearly on my phone." />
-      <button className="self-improve-run" onClick={generateProposal} disabled={proposalLoading || loading || task.trim().length < 12}>{proposalLoading ? "Preparing proposal…" : "Generate code proposal"}</button>
+      <button className="self-improve-run" onClick={generateProposal} disabled={proposalLoading || loading || task.trim().length < 12 || !selectedRepository}>{proposalLoading ? "Preparing proposal…" : "Generate code proposal"}</button>
 
       {proposal && proposal.patch && <button className="self-improve-run" onClick={applyReviewedProposal} disabled={applyLoading || proposalLoading || loading}>{applyLoading ? "Creating isolated branch…" : "Apply reviewed proposal & open draft PR"}</button>}
       {applyResult && <div className="self-improve-boundary" role="status"><strong>Draft PR #{applyResult.pullRequest.number} created.</strong> Branch: <code>{applyResult.branch}</code>. Production remains unchanged and no deployment has occurred. <a href={applyResult.pullRequest.url} target="_blank" rel="noreferrer">Review draft pull request</a></div>}
