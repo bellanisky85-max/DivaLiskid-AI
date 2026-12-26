@@ -723,7 +723,7 @@ Your name is DivaLiskid AI.`
             providerFailure = "Diva Native Engine (Cloudflare Workers AI) is not available.";
           }
         } else if (selectedRuntimeModel.source === "cloudflare_workers_ai") {
-          if (!env.AI || !/^@cf\\/[a-z0-9._/-]+$/i.test(String(selectedRuntimeModel.model || ""))) {
+          if (!env.AI || !(typeof selectedRuntimeModel.model !== "string" || !selectedRuntimeModel.model.startsWith("@cf/") || /\\s/.test(selectedRuntimeModel.model))) {
             providerFailure = "The owner-selected Cloudflare model is unavailable or has an invalid model ID.";
           } else {
             try {
@@ -806,7 +806,7 @@ Your name is DivaLiskid AI.`
           reply: replyText,
           engine,
           model,
-          tier: engine.includes("Cloudflare Workers AI") ? "Cloudflare Workers AI free allocation (usage-limited)" : "fallback provider free tier",
+          tier: engine.includes("Cloudflare Workers AI") ? "Cloudflare Workers AI free allocation (usage-limited)" : engine.includes("Explicit diagnostic") ? "explicit diagnostic" : "owner-selected model",
           fallbackUsed,
           core: {
             name: "DivaLiskid Core",
