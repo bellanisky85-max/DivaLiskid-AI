@@ -32,19 +32,78 @@ function divaTaskGuidance(task) {
 
 
 export function selectSelfImprovementFiles(tree) {
+  const entries = (Array.isArray(tree) ? tree : [])
+    .filter(item => item && item.type === "blob" && typeof item.path === "string");
+  const available = new Set(entries.map(item => item.path));
   const preferred = [
-    "package.json", "worker.js", "src/App.jsx", "src/FeatureSuite.jsx",
+    "README.md", "package.json", "worker.js", "src/App.jsx", "src/FeatureSuite.jsx",
     "src/SelfImprovementWorkspace.jsx", "src/VideoStudio.jsx", "src/cloudData.js",
+    "src/main.jsx", "src/main.tsx", "src/index.js", "src/index.ts",
+    "index.html", "app.jsx", "app.js", "main.py", "app.py",
+    "requirements.txt", "pyproject.toml", "Cargo.toml", "go.mod",
     "wrangler.toml", ".github/workflows/web-build.yml",
     ".github/workflows/cloudflare-deploy.yml"
   ];
-  const available = new Set((Array.isArray(tree) ? tree : [])
-    .filter(item => item && item.type === "blob" && typeof item.path === "string")
-    .map(item => item.path));
-  return preferred.filter(path => available.has(path)).slice(0, 10);
+  const preferredPaths = preferred.filter(path => available.has(path));
+  const blocked = /(^|\/)(node_modules|vendor|dist|build|coverage|\.git|\.next|\.cache)(\/|$)|(^|\/)\.env|secret|credential|private[-_]?key|\.lock$/i;
+  const supported = /\.(?:js|jsx|ts|tsx|py|html|css|md|json|go|rs|java|kt|sql|toml|yaml|yml)$/i;
+  const discovered = entries
+    .filter(item => !blocked.test(item.path) && supported.test(item.path) && item.path.split("/").length <= 4 && (item.size == null || item.size <= 200000))
+    .map(item => item.path)
+    .filter(path => !preferredPaths.includes(path))
+    .sort((a,b) => a.localeCompare(b));
+  return [...preferredPaths, ...discovered].slice(0, 10);
 }
 
-async function inspectDivaRepository(request, env) {
+
+
+export function isValidDivaRepositoryName(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value);
+}
+
+async function resolveDivaRepository(requestedRepository, env) {
+  if (!env.GITHUB_TOKEN) return { error: Response.json({ error: "GitHub access is not configured. Add GITHUB_TOKEN as a Cloudflare runtime Secret." }, { status: 503 }) };
+  const repository = String(requestedRepository || env.GITHUB_REPOSITORY || "bellanisky85-max/DivaLiskid-AI").trim();
+  if (!isValidDivaRepositoryName(repository)) return { error: Response.json({ error: "Choose a valid GitHub repository in owner/repository format." }, { status: 400 }) };
+  const headers = { Authorization: "Bearer " + env.GITHUB_TOKEN, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  const response = await fetch("https://api.github.com/repos/" + repository, { headers, signal: AbortSignal.timeout(15000) });
+  if (!response.ok) return { error: Response.json({ error: response.status === 404 || response.status === 403 ? "This repository is not accessible to the configured GitHub token. Check All repositories access and repository permissions." : "GitHub could not verify the selected repository." }, { status: response.status === 404 || response.status === 403 ? 403 : 502 }) };
+  const info = await response.json();
+  return { repository: info.full_name, info, api: "https://api.github.com/repos/" + info.full_name, headers };
+}
+
+async function listDivaGitHubRepositories(request, env) {
+  const supabaseUrl = env.VITE_SUPABASE_URL, supabaseKey = env.VITE_SUPABASE_ANON_KEY;
+  const auth = request.headers.get("Authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!token) return Response.json({ error: "Please sign in first." }, { status: 401 });
+  if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
+  const userResponse = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
+  if (!userResponse.ok) return Response.json({ error: "Your session is invalid. Please sign in again." }, { status: 401 });
+  const user = await userResponse.json();
+  if (user?.app_metadata?.role !== "admin") return Response.json({ error: "GitHub repository access is restricted to an authorized DivaLiskid administrator." }, { status: 403 });
+  if (!env.GITHUB_TOKEN) return Response.json({ error: "GitHub access is not configured. Add GITHUB_TOKEN as a Cloudflare runtime Secret." }, { status: 503 });
+  const repositories = [];
+  for (let page = 1; page <= 10; page++) {
+    const response = await fetch("https://api.github.com/user/repos?visibility=all&affiliation=owner,collaborator,organization_member&per_page=100&sort=updated&page=" + page, {
+      headers: { Authorization: "Bearer " + env.GITHUB_TOKEN, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!response.ok) return Response.json({ error: response.status === 401 || response.status === 403 ? "GitHub rejected the token. Check that it is active and has Metadata read permission and access to the intended repositories." : "GitHub could not list repositories. Please try again." }, { status: 502 });
+    const pageItems = await response.json();
+    for (const item of pageItems) repositories.push({
+      full_name: item.full_name, name: item.name, owner: item.owner?.login || "",
+      private: Boolean(item.private), default_branch: item.default_branch || "main",
+      html_url: item.html_url,
+      permissions: { pull: Boolean(item.permissions?.pull), push: Boolean(item.permissions?.push), admin: Boolean(item.permissions?.admin) }
+    });
+    if (!Array.isArray(pageItems) || pageItems.length < 100) break;
+  }
+  repositories.sort((a,b) => a.full_name.localeCompare(b.full_name));
+  return Response.json({ repositories, count: repositories.length, defaultRepository: String(env.GITHUB_REPOSITORY || "bellanisky85-max/DivaLiskid-AI"), truncated: repositories.length >= 1000 });
+}
+
+async function inspectDivaRepository(request, env, body = {}) {
   const supabaseUrl = env.VITE_SUPABASE_URL;
   const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
   const auth = request.headers.get("Authorization") || "";
@@ -60,17 +119,12 @@ async function inspectDivaRepository(request, env) {
   if (user?.app_metadata?.role !== "admin") {
     return Response.json({ error: "Repository inspection is restricted to an authorized DivaLiskid administrator." }, { status: 403 });
   }
-  const repository = String(env.GITHUB_REPOSITORY || "bellanisky85-max/DivaLiskid-AI");
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
-    return Response.json({ error: "The configured repository name is invalid." }, { status: 500 });
-  }
-  const branch = String(env.GITHUB_BRANCH || "main");
-  const githubHeaders = {
-    ...(env.GITHUB_TOKEN ? { Authorization: "Bearer " + env.GITHUB_TOKEN } : {}),
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28"
-  };
-  const api = "https://api.github.com/repos/" + repository;
+  const resolved = await resolveDivaRepository(body.repository, env);
+  if (resolved.error) return resolved.error;
+  const repository = resolved.repository;
+  const branch = String(body.branch || env.GITHUB_BRANCH || resolved.info.default_branch || "main");
+  const githubHeaders = resolved.headers;
+  const api = resolved.api;
   const treeResponse = await fetch(api + "/git/trees/" + encodeURIComponent(branch) + "?recursive=1", {
     headers: githubHeaders, signal: AbortSignal.timeout(20000)
   });
@@ -188,24 +242,19 @@ async function generateDivaPatch(request, env, body) {
 
   const task = typeof body.task === "string" ? body.task.trim().slice(0, 2000) : "";
   if (task.length < 12) return Response.json({ error: "Describe the improvement in at least 12 characters." }, { status: 400 });
-  const repository = String(env.GITHUB_REPOSITORY || "bellanisky85-max/DivaLiskid-AI");
-  const branch = String(env.GITHUB_BRANCH || "main");
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) return Response.json({ error: "The configured repository name is invalid." }, { status: 500 });
-  const gh = {
-    ...(env.GITHUB_TOKEN ? { Authorization: "Bearer " + env.GITHUB_TOKEN } : {}),
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28"
-  };
-  const api = "https://api.github.com/repos/" + repository;
+  const resolved = await resolveDivaRepository(body.repository, env);
+  if (resolved.error) return resolved.error;
+  const repository = resolved.repository;
+  const branch = String(body.branch || env.GITHUB_BRANCH || resolved.info.default_branch || "main");
+  const gh = resolved.headers;
+  const api = resolved.api;
   const treeResponse = await fetch(api + "/git/trees/" + encodeURIComponent(branch) + "?recursive=1", { headers: gh, signal: AbortSignal.timeout(20000) });
   if (!treeResponse.ok) return Response.json({ error: "GitHub could not provide the current repository file list." }, { status: 502 });
   const treeData = await treeResponse.json();
   const commitResponse = await fetch(api + "/commits/" + encodeURIComponent(branch), { headers: gh, signal: AbortSignal.timeout(15000) });
   if (!commitResponse.ok) return Response.json({ error: "GitHub could not identify the base revision." }, { status: 502 });
   const commitData = await commitResponse.json();
-  const preferred = ["src/SelfImprovementWorkspace.jsx", "src/FeatureSuite.jsx", "src/App.jsx", "src/feature-suite.css", "worker.js", "tests/worker.test.js", "package.json"];
-  const available = new Set((treeData.tree || []).filter(x => x && x.type === "blob").map(x => x.path));
-  const paths = preferred.filter(path => available.has(path)).slice(0, 7);
+  const paths = selectSelfImprovementFiles(treeData.tree).slice(0, 7);
   const entries = new Map((treeData.tree || []).map(item => [item.path, item]));
   const sourceFiles = await Promise.all(paths.map(async path => {
     const response = await fetch(api + "/git/blobs/" + entries.get(path).sha, { headers: gh, signal: AbortSignal.timeout(15000) });
@@ -287,6 +336,7 @@ async function generateDivaPatch(request, env, body) {
     engine,
     repository,
     branch,
+    baseBranch: branch,
     baseCommit: commitData.sha || "",
     proposalOnly: true,
     repositoryChanged: false
@@ -363,11 +413,13 @@ async function applyDivaProposalAndOpenDraft(request, env, body) {
   const baseCommit = typeof body.baseCommit === "string" ? body.baseCommit : "";
   const summary = typeof body.summary === "string" ? body.summary.slice(0, 180) : "DivaLiskid AI improvement";
   if (!patch || patch.length > 30000 || !/^[0-9a-f]{40}$/i.test(baseCommit)) return Response.json({ error: "The proposal diff or base commit is invalid." }, { status: 400 });
-  const repository = String(env.GITHUB_REPOSITORY || "bellanisky85-max/DivaLiskid-AI");
-  const baseBranch = String(env.GITHUB_BRANCH || "main");
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) return Response.json({ error: "Invalid repository setting." }, { status: 500 });
-  const api = "https://api.github.com/repos/" + repository;
-  const gh = { Authorization: "Bearer " + env.GITHUB_TOKEN, Accept: "application/vnd.github+json", "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28" };
+  const resolved = await resolveDivaRepository(body.repository, env);
+  if (resolved.error) return resolved.error;
+  const repository = resolved.repository;
+  if (!resolved.info.permissions?.push) return Response.json({ error: "The GitHub token has read access but not write access to this repository." }, { status: 403 });
+  const baseBranch = String(body.baseBranch || env.GITHUB_BRANCH || resolved.info.default_branch || "main");
+  const api = resolved.api;
+  const gh = { ...resolved.headers, "Content-Type": "application/json" };
   const currentResponse = await fetch(api + "/commits/" + encodeURIComponent(baseBranch), { headers: gh, signal: AbortSignal.timeout(15000) });
   if (!currentResponse.ok) return Response.json({ error: "GitHub could not verify the current base branch." }, { status: 502 });
   const current = await currentResponse.json();
@@ -375,9 +427,8 @@ async function applyDivaProposalAndOpenDraft(request, env, body) {
   const treeResponse = await fetch(api + "/git/trees/" + encodeURIComponent(baseCommit) + "?recursive=1", { headers: gh, signal: AbortSignal.timeout(20000) });
   if (!treeResponse.ok) return Response.json({ error: "GitHub could not read the proposal base tree." }, { status: 502 });
   const tree = await treeResponse.json();
-  const preferred = ["src/SelfImprovementWorkspace.jsx", "src/FeatureSuite.jsx", "src/App.jsx", "src/feature-suite.css", "worker.js", "tests/worker.test.js", "package.json"];
   const entries = new Map((tree.tree || []).filter(x => x && x.type === "blob").map(x => [x.path, x]));
-  const allowed = new Set(preferred.filter(path => entries.has(path)));
+  const allowed = new Set(selectSelfImprovementFiles(tree.tree).slice(0, 7));
   const touched = [...patch.matchAll(/^--- a\/(.+)$/gm)].map(m => m[1].trim());
   if (!touched.length || touched.some(path => !allowed.has(path))) return Response.json({ error: "The diff contains a file outside the approved allowlist." }, { status: 422 });
   const source = new Map();
@@ -436,6 +487,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (url.pathname === "/api/github/repositories") {
+      if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
+      try { return await listDivaGitHubRepositories(request, env); }
+      catch (error) { return Response.json({ error: error?.name === "TimeoutError" ? "GitHub repository discovery timed out. Please refresh and try again." : "GitHub repository discovery failed." }, { status: 500 }); }
+    }
+
     if (url.pathname === "/api/self-improvement/inspect") {
       if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
       try {
@@ -443,7 +500,7 @@ export default {
         if (raw.length > 2000) return Response.json({ error: "Inspection request is too large." }, { status: 413 });
         const body = raw ? JSON.parse(raw) : {};
         if (body.action !== "inspect") return Response.json({ error: "Unsupported self-improvement action." }, { status: 400 });
-        return await inspectDivaRepository(request, env);
+        return await inspectDivaRepository(request, env, body);
       } catch (error) {
         return Response.json({ error: error?.name === "TimeoutError" ? "Repository inspection timed out. Please try again." : "Repository inspection failed. Check GitHub access and try again." }, { status: 500 });
       }
