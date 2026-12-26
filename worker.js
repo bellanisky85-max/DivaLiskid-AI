@@ -124,6 +124,8 @@ Your name is DivaLiskid AI.`
         let selectedEngine = "DivaLiskid free AI router";
         let selectedModel = "openrouter/free";
         let openAIDiagnostic = "";
+        if (!openAIKey) openAIDiagnostic = "Cloudflare Worker cannot see OPENAI_API_KEY. Add it as a runtime Secret for this Worker and production environment.";
+        else if (!openAIModel) openAIDiagnostic = "Cloudflare Worker cannot see OPENAI_MODEL. Add it as a runtime Text variable for this Worker and production environment.";
 
         // Try OpenAI first and retain a safe, user-readable reason if it fails.
         if (openAIKey && openAIModel) {
