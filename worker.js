@@ -294,6 +294,59 @@ async function generateDivaPatch(request, env, body) {
 }
 
 
+
+function applyDivaUnifiedDiff(source, patch, allowedPaths) {
+  const lines = patch.replace(/\r\n/g, "\n").split("\n");
+  const files = [];
+  let i = 0;
+  while (i < lines.length) {
+    if (!lines[i].startsWith("--- a/")) { i++; continue; }
+    const oldPath = lines[i++].slice(6).trim();
+    if (!lines[i] || !lines[i].startsWith("+++ b/")) throw new Error("Malformed diff header.");
+    const newPath = lines[i++].slice(6).trim();
+    if (oldPath !== newPath || !allowedPaths.has(oldPath) || oldPath.includes("..") || oldPath.startsWith("/")) throw new Error("Unsupported path or rename.");
+    const input = source.get(oldPath);
+    if (typeof input !== "string") throw new Error("Source file was not loaded.");
+    const original = input.split("\n");
+    const output = [];
+    let cursor = 0;
+    let sawHunk = false;
+    while (i < lines.length && !lines[i].startsWith("--- a/")) {
+      const m = lines[i].match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+      if (!m) {
+        if (!lines[i] && i === lines.length - 1) { i++; break; }
+        throw new Error("Malformed diff hunk.");
+      }
+      sawHunk = true;
+      const start = Math.max(0, Number(m[1]) - 1);
+      if (start < cursor || start > original.length) throw new Error("Invalid hunk position.");
+      while (cursor < start) output.push(original[cursor++]);
+      i++;
+      let oldCount = 0, newCount = 0;
+      while (i < lines.length && !lines[i].startsWith("@@ ") && !lines[i].startsWith("--- a/")) {
+        const line = lines[i++];
+        if (line.startsWith("\\ No newline")) continue;
+        const marker = line[0], value = line.slice(1);
+        if (marker === " ") {
+          if (original[cursor] !== value) throw new Error("Context mismatch: proposal is stale.");
+          output.push(value); cursor++; oldCount++; newCount++;
+        } else if (marker === "-") {
+          if (original[cursor] !== value) throw new Error("Removal mismatch: proposal is stale.");
+          cursor++; oldCount++;
+        } else if (marker === "+") {
+          output.push(value); newCount++;
+        } else throw new Error("Unsupported diff line.");
+      }
+      if (oldCount !== (m[2] === undefined ? 1 : Number(m[2])) || newCount !== (m[4] === undefined ? 1 : Number(m[4]))) throw new Error("Hunk line counts do not match.");
+    }
+    if (!sawHunk) throw new Error("No hunks found.");
+    while (cursor < original.length) output.push(original[cursor++]);
+    files.push({ path: oldPath, content: output.join("\n") });
+  }
+  if (!files.length || new Set(files.map(f => f.path)).size !== files.length) throw new Error("Empty or duplicate file changes.");
+  return files;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
