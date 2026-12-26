@@ -1147,3 +1147,68 @@ html,body,#root{
     align-self:flex-end!important;
   }
 }
+
+
+/* Final composer layout: text input is its own scrollable row;
+   attachment, voice recorder, AI voice and send stay together below it. */
+.app-shell .page-main.chat-page .composer-premium{
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:wrap!important;
+  align-items:flex-end!important;
+  row-gap:6px!important;
+}
+.app-shell .page-main.chat-page .composer-premium > textarea{
+  order:0!important;
+  display:block!important;
+  flex:1 0 100%!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  height:24px;
+  min-height:24px!important;
+  max-height:180px!important;
+  margin:0!important;
+  padding:8px 4px!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  resize:none!important;
+  box-sizing:border-box!important;
+  scrollbar-width:none!important;
+  -ms-overflow-style:none!important;
+}
+.app-shell .page-main.chat-page .composer-premium > textarea::-webkit-scrollbar{
+  display:none!important;
+  width:0!important;
+  height:0!important;
+}
+.app-shell .page-main.chat-page .composer-premium > .attach-button{
+  order:1!important;
+  align-self:flex-end!important;
+  flex:0 0 36px!important;
+}
+.app-shell .page-main.chat-page .composer-premium > .voice-tools{
+  order:2!important;
+  align-self:flex-end!important;
+  display:flex!important;
+  flex:0 0 auto!important;
+  min-width:0!important;
+  overflow:visible!important;
+  scrollbar-width:none!important;
+}
+.app-shell .page-main.chat-page .composer-premium > .send-button{
+  order:3!important;
+  align-self:flex-end!important;
+  flex:0 0 40px!important;
+}
+.app-shell .page-main.chat-page .composer-premium .voice-inline-recorder{
+  max-width:calc(100vw - 28px)!important;
+}
+@media(max-width:520px){
+  .app-shell .page-main.chat-page .composer-premium > .attach-button{
+    flex-basis:32px!important;
+  }
+  .app-shell .page-main.chat-page .composer-premium > .send-button{
+    flex-basis:36px!important;
+  }
+}
