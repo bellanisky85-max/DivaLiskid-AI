@@ -92,6 +92,7 @@ function App() {
   const [conversations, setConversations] = useState([]);
   const [conversationId, setConversationId] = useState(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
   const [session, setSession] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -338,16 +339,20 @@ function App() {
   const isAdmin = session.user.app_metadata?.role === "admin";
   const canViewAdmin = isAdmin;
 
-  return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111", "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed"}}>
+  return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111", "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed", "--diva-font-size": "15px", "--diva-overlay-color": "124,58,237", "--diva-overlay-opacity": "0.35", "--diva-send-color": "#7c3aed"}}>
     {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)} />}
     <aside data-sidebar-style={design.sidebar} className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
       <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Home" title="AI Chat"><span aria-hidden="true">⌂</span><span>AI Chat</span></button></div>
       <button className="new-chat" onClick={startNewChat}>＋ <span>New chat</span></button>
-      <div className="sidebar-history">
-        <div className="nav-label">RECENT CONVERSATIONS</div>
-        {historyLoading && <div className="history-empty">Loading saved chats…</div>}
-        {!historyLoading && conversations.length === 0 && <div className="history-empty">Your saved conversations will appear here.</div>}
-        {conversations.map(item => <button key={item.id} className={conversationId === item.id ? "history-item selected" : "history-item"} onClick={() => openSavedConversation(item)} title={item.title}>{item.title}</button>)}
+      <div className={historyExpanded ? "sidebar-history expanded" : "sidebar-history"}>
+        <button className="history-toggle" type="button" onClick={() => setHistoryExpanded(open => !open)} aria-expanded={historyExpanded}>
+          <span>Recent Chats</span><span className="history-count">{conversations.length}</span><span className="history-chevron" aria-hidden="true">{historyExpanded ? "⌃" : "⌄"}</span>
+        </button>
+        {historyExpanded && <div className="history-scroll-area">
+          {historyLoading && <div className="history-empty">Loading saved chats…</div>}
+          {!historyLoading && conversations.length === 0 && <div className="history-empty">Your saved conversations will appear here.</div>}
+          {conversations.map(item => <button key={item.id} className={conversationId === item.id ? "history-item selected" : "history-item"} onClick={() => openSavedConversation(item)} title={item.title}>{item.title}</button>)}
+        </div>}
       </div>
       {[...new Set(tools.map(item => item.group))].map(group => <React.Fragment key={group}>
         <div className="nav-label">{group}</div>
