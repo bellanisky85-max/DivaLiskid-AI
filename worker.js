@@ -110,6 +110,14 @@ export default {
 
         if (!safeMessages.length) return Response.json({ error: "Please send a message." }, { status: 400 });
 
+        // Explicit one-message Gemini test. The command is removed before provider submission.
+        const latestUserMessage = [...safeMessages].reverse().find(message => message.role === "user");
+        const geminiTestRequested = Boolean(latestUserMessage && /^\\/test-gemini(?:\\s|$)/i.test(latestUserMessage.content.trim()));
+        if (geminiTestRequested) {
+          if (!geminiKey) return Response.json({ error: "Gemini testing is unavailable because GEMINI_API_KEY is not configured." }, { status: 503 });
+          latestUserMessage.content = latestUserMessage.content.replace(/^\\/test-gemini\\s*/i, "").trim() || "Reply with exactly: GEMINI BACKUP TEST OK";
+        }
+
         const latestUserText = [...safeMessages].reverse().find(message => message.role === "user")?.content || "";
         const taskText = latestUserText.toLowerCase();
 
@@ -129,7 +137,7 @@ export default {
           role: "system",
           content: `You are DivaLiskid AI: one unified, highly capable assistant.
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
-The user should never need to select an AI model. Do not claim to be ChatGPT or another provider. This request is routed through OpenRouter using free model variants only. The underlying third-party model may vary by task and availability. If asked what powers a reply, explain the actual engine and model shown by the app. Never claim DivaLiskid AI owns, trained, or fine-tuned the underlying model.
+The user should never need to select an AI model. Do not claim to be ChatGPT or another provider. This request is routed through ${geminiTestRequested ? "Google Gemini API for an explicitly requested provider test" : "OpenRouter using free model variants, with Google Gemini as a free-tier fallback when OpenRouter is unavailable"}. The underlying third-party model may vary by task and availability. If asked what powers a reply, explain the actual engine and model shown by the app. Never claim DivaLiskid AI owns, trained, or fine-tuned the underlying model.
 For coding, provide correct, runnable solutions and explain assumptions. For research, distinguish established facts from uncertainty and never pretend to have searched the live web unless a search tool was actually used. For complex reasoning, structure the answer and check it for consistency.
 Be accurate, useful, direct, and honest. Never claim to have performed actions you have not performed. Respect privacy, consent, and device permissions. Never request passwords, banking credentials or private device information.
 Your name is DivaLiskid AI.`
@@ -143,7 +151,7 @@ Your name is DivaLiskid AI.`
         let providerFailure = null;
 
         // First try the task-selected OpenRouter free model when configured.
-        if (openRouterKey) {
+        if (openRouterKey && !geminiTestRequested) {
           const requestHeaders = {
             Authorization: `Bearer ${openRouterKey}`,
             "Content-Type": "application/json",
@@ -195,7 +203,7 @@ Your name is DivaLiskid AI.`
             parts: [{ text: message.content }]
           }));
           const geminiResponse = await fetch(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
             {
               method: "POST",
               headers: {
@@ -217,7 +225,7 @@ Your name is DivaLiskid AI.`
               .join("\n")
               .trim();
             engine = "Google Gemini API · Free tier";
-            model = "gemini-2.5-flash";
+            model = "gemini-3.5-flash-lite";
             fallbackUsed = Boolean(openRouterKey);
           } else {
             providerFailure = `Gemini returned HTTP ${geminiResponse.status}`;
