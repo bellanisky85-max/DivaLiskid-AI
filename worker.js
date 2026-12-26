@@ -1,5 +1,5 @@
 // DivaLiskid Core: first-party task understanding and workflow selection.
-function classifyDivaTask(text) {
+export function classifyDivaTask(text) {
   const t = String(text || "").toLowerCase();
   const rules = [
     ["coding", /\b(code|coding|program|programming|debug|bug|stack trace|javascript|typescript|python|react|html|css|sql|api|github|build an app|software|function|compile|terminal|recode|refactor)\b/],
@@ -34,7 +34,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    if (url.pathname === "/api/video") {
+    if (url.pathname === "/api/self-improvement/inspect") {\n      if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });\n      try {\n        const raw = await request.text();\n        if (raw.length > 2000) return Response.json({ error: "Inspection request is too large." }, { status: 413 });\n        const body = raw ? JSON.parse(raw) : {};\n        if (body.action !== "inspect") return Response.json({ error: "Unsupported self-improvement action." }, { status: 400 });\n        return await inspectDivaRepository(request, env);\n      } catch (error) {\n        return Response.json({ error: error?.name === "TimeoutError" ? "Repository inspection timed out. Please try again." : "Repository inspection failed. Check GitHub access and try again." }, { status: 500 });\n      }\n    }\n\n    if (url.pathname === "/api/video") {
       if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
       const supabaseUrl = env.VITE_SUPABASE_URL;
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
