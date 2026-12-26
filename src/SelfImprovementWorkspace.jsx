@@ -5,6 +5,7 @@ const REPOSITORIES_PATH = "/api/github/repositories";
 const API_PATH = "/api/self-improvement/inspect";
 const PROPOSAL_PATH = "/api/self-improvement/proposal";
 const APPLY_PATH = "/api/self-improvement/apply";
+const CHECKS_PATH = "/api/self-improvement/checks";
 
 export default function SelfImprovementWorkspace() {
   const [loading, setLoading] = useState(false);
@@ -22,6 +23,8 @@ export default function SelfImprovementWorkspace() {
   const [applyLoading, setApplyLoading] = useState(false);
   const [applyResult, setApplyResult] = useState(null);
   const [proposal, setProposal] = useState(null);
+  const [checks, setChecks] = useState(null);
+  const [checksLoading, setChecksLoading] = useState(false);
 
   async function accessToken() {
     const { data, error: sessionError } = await supabase.auth.getSession();
@@ -102,6 +105,24 @@ export default function SelfImprovementWorkspace() {
     } finally { setApplyLoading(false); }
   }
 
+  async function refreshAutomatedChecks() {
+    if (!applyResult?.branch || checksLoading) return;
+    setChecksLoading(true); setError("");
+    try {
+      const token = await accessToken();
+      const response = await fetch(CHECKS_PATH, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ action: "status", repository: selectedRepository, branch: applyResult.branch })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Automated check results could not be loaded.");
+      setChecks(result);
+    } catch (err) { setError(err.message || "Unable to retrieve automated check results."); }
+    finally { setChecksLoading(false); }
+  }
+
+
   return <div className="self-improve">
     <div className="self-improve-intro">
       <div className="self-improve-kicker">DIVA SELF-IMPROVEMENT ENGINE</div>
@@ -130,7 +151,10 @@ export default function SelfImprovementWorkspace() {
       <button className="self-improve-run" onClick={generateProposal} disabled={proposalLoading || loading || task.trim().length < 12 || !selectedRepository}>{proposalLoading ? "Preparing proposal…" : "Generate code proposal"}</button>
 
       {proposal && proposal.patch && <button className="self-improve-run" onClick={applyReviewedProposal} disabled={applyLoading || proposalLoading || loading}>{applyLoading ? "Creating isolated branch…" : "Apply reviewed proposal & open draft PR"}</button>}
-      {applyResult && <div className="self-improve-boundary" role="status"><strong>Draft PR #{applyResult.pullRequest.number} created.</strong> Branch: <code>{applyResult.branch}</code>. Automated tests and a production build are triggered by GitHub Actions; check their live result before merging. Production remains unchanged and no deployment has occurred. <a href={applyResult.pullRequest.url} target="_blank" rel="noreferrer">Review draft pull request</a> · <a href={applyResult.pullRequest.url + "/checks"} target="_blank" rel="noreferrer">View automated test and build checks</a></div>}
+      {applyResult && <div className="self-improve-boundary" role="status"><strong>Draft PR #{applyResult.pullRequest.number} created.</strong> Branch: <code>{applyResult.branch}</code>. GitHub Actions runs the tests and build in an isolated runner; this Worker only retrieves the real results. Production remains unchanged. <a href={applyResult.pullRequest.url} target="_blank" rel="noreferrer">Review draft pull request</a> · <a href={applyResult.pullRequest.url + "/checks"} target="_blank" rel="noreferrer">View checks on GitHub</a></div>}
+      {applyResult && <button className="self-improve-run" type="button" onClick={refreshAutomatedChecks} disabled={checksLoading}>{checksLoading ? "Checking results…" : "Refresh automated test results"}</button>}
+      {checks && <div className="self-improve-boundary" role="status"><strong>Automated verification: {checks.overall.toUpperCase()}</strong><p>{checks.message}</p><ul>{checks.checks.map((check, index) => <li key={check.name + index}>{check.name}: {check.status}{check.conclusion ? " · " + check.conclusion : ""}{check.url ? <> · <a href={check.url} target="_blank" rel="noreferrer">Open logs</a></> : null}</li>)}</ul><small>Read from GitHub check runs. DivaLiskid did not merge or deploy this branch.</small></div>}
+
       {proposal && <div className="self-improve-proposal">
         <div className="self-improve-report-head"><div><span>REVIEW BEFORE APPROVAL</span><h3>Proposed change</h3></div><span className="self-improve-readonly">{proposal.risk} risk</span></div>
         <p className="self-improve-report-body">{proposal.summary}</p>
