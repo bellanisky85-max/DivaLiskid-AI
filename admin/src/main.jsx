@@ -1,67 +1,46 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { createRoot } from "react-dom/client";
-import { createClient } from "@supabase/supabase-js";
-import "./admin.css";
-
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
-
-const sections = [
-  ["Overview","◫","System overview and setup status"],
-  ["Users","♙","Account-management workspace"],
-  ["AI services","✳","Provider and model configuration"],
-  ["Usage","◷","Usage and service reporting"],
-  ["Media jobs","▣","Image and video job overview"],
-  ["Devices","⌁","Approved device connections and sessions"],
-  ["Audit history","≡","Administrator action history"],
-  ["Configuration","⚙","Application configuration"]
-];
-
-function AdminApp() {
-  const [session,setSession]=useState(null),[email,setEmail]=useState(""),[password,setPassword]=useState("");
-  const [status,setStatus]=useState(""),[busy,setBusy]=useState(false),[checking,setChecking]=useState(true);
-  const [section,setSection]=useState("Overview"),[query,setQuery]=useState("");
-
-  useEffect(()=>{
-    if(!supabase){setStatus("Add the Supabase build variables to this Cloudflare admin project.");setChecking(false);return;}
-    supabase.auth.getSession().then(({data,error})=>{if(error)setStatus(error.message);setSession(data?.session||null);setChecking(false);}).catch(()=>{setStatus("Could not verify your admin session.");setChecking(false);});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));
-    return ()=>subscription.unsubscribe();
-  },[]);
-
-  async function signIn(event){event.preventDefault();if(!supabase)return;setBusy(true);setStatus("");const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});setBusy(false);if(error){setStatus(error.message);return;}setSession(data.session);setPassword("");}
-  async function signOut(){await supabase?.auth.signOut();setSession(null);}
-  const isAdmin=session?.user?.app_metadata?.role==="admin";
-  const active=sections.find(item=>item[0]===section)||sections[0];
-
-  if(checking)return <main className="admin-page"><div className="admin-card">Checking secure admin session…</div></main>;
-
-  return <main className="admin-page">
-    <header className="admin-top"><div className="brand-mark">D</div><div><strong>DivaLiskid AI</strong><span>SEPARATE ADMIN APPLICATION</span></div><a href="https://divaliskid-ai.bellanisky85.workers.dev/" target="_blank" rel="noreferrer">Open AI app ↗</a></header>
-    {!session?<form className="admin-card login-card" onSubmit={signIn}><span className="eyebrow">RESTRICTED ACCESS</span><h1>Admin sign in</h1><p>Use an account with the administrator role assigned through a trusted server-side process.</p><label>Email address<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy||!supabase}>{busy?"Signing in…":"Sign in securely"}</button>{status&&<p className="status" role="alert">{status}</p>}</form>
-    :!isAdmin?<section className="admin-card login-card"><span className="eyebrow">ACCESS RESTRICTED</span><h1>Administrator role required</h1><p>This account is signed in, but it does not have <code>app_metadata.role = admin</code>. Ask the project owner to grant the role through a trusted server-side Supabase process.</p><button className="secondary" onClick={signOut}>Sign out</button></section>
-    :<div className="admin-shell">
-      <aside className="admin-nav"><div className="nav-caption">ADMINISTRATION</div>{sections.map(item=><button key={item[0]} className={section===item[0]?"selected":""} onClick={()=>setSection(item[0])}><span>{item[1]}</span>{item[0]}</button>)}<div className="nav-foot">Protected administrator workspace</div></aside>
-      <section className="admin-content">
-        <div className="welcome"><div><span className="eyebrow">CONTROL CENTRE</span><h1>{section}</h1><p>{active[2]}</p></div><button className="secondary" onClick={signOut}>Sign out</button></div>
-        {section==="Overview"?<>
-          <div className="admin-stats"><article><small>Signed-in administrator</small><strong>{session.user.email}</strong><span>Authenticated session</span></article><article><small>Main application</small><strong>Connected project</strong><span>Cloudflare app link available</span></article><article><small>Admin services</small><strong>Setup stage</strong><span>Protected APIs not connected</span></article></div>
-          <div className="admin-card"><h2>Administration workspace</h2><p>This separate app provides the planned control areas. Live user records, service controls, analytics and device-session information will appear only after their protected server endpoints and database tables are implemented.</p><div className="setup-list">{sections.slice(1).map(item=><button key={item[0]} onClick={()=>setSection(item[0])}><span>{item[1]}</span><div><strong>{item[0]}</strong><small>{item[2]}</small></div><b>→</b></button>)}</div></div>
-        </>:<div className="admin-card section-card"><div className="section-title"><span className="tile-icon">{active[1]}</span><div><h2>{section}</h2><p>{active[2]}</p></div></div>
-          {section==="Users"&&<><label className="admin-search">Find an account<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by email or user ID"/></label><p className="pending">User directory API not connected. Search is a UI preview only.</p></>}
-          {section==="AI services"&&<div className="placeholder-grid"><div><strong>Cloudflare Workers AI</strong><small>Preferred free-tier model provider</small><em>Engine connection pending</em></div><div><strong>OpenRouter</strong><small>Optional model routing</small><em>Existing server secret required</em></div><div><strong>Local / open models</strong><small>Where supported by available hosting</small><em>Deployment planning pending</em></div></div>}
-          {section==="Usage"&&<p>Usage charts and allowance tracking will be populated from server-side metering. No usage figures are fabricated in this preview.</p>}
-          {section==="Media jobs"&&<p>Image, audio and video job records will appear here after media job storage and provider adapters are connected.</p>}
-          {section==="Devices"&&<p>Only devices explicitly linked by their owner and sessions they approve will appear here. Screen-sharing sessions must show a visible indicator and remain stoppable by the device owner.</p>}
-          {section==="Audit history"&&<p>Administrator actions will be recorded in a protected audit table. No fake audit events are shown.</p>}
-          {section==="Configuration"&&<p>Configuration controls will be added after server-side validation, role checks and audit logging are ready. Private API keys will never be exposed in this browser interface.</p>}
-          <div className="pending">Interface prepared · Protected backend integration pending</div>
-        </div>}
-        <p className="security-note">Admin actions are not enabled by this interface preview. Privileged operations require server-side authorization, audit logging and appropriate access controls.</p>
-      </section>
-    </div>}
-    <footer>© DivaLiskid AI · Separate administrator application</footer>
-  </main>;
-}
-createRoot(document.getElementById("root")).render(<AdminApp />);
+import React,{useEffect,useState}from"react";import{createRoot}from"react-dom/client";import{createClient}from"@supabase/supabase-js";import"./admin.css";
+const url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_ANON_KEY,supabase=url&&key?createClient(url,key):null;
+const sections=[["Overview","◫","System overview and setup status"],["Users","♙","Account-management workspace"],["AI services","✳","Diva Native Engine and optional model integrations"],["Usage","◷","Usage and service reporting"],["Media jobs","▣","Image and video job overview"],["Devices","⌁","Approved device connections and sessions"],["Audit history","≡","Administrator action history"],["Configuration","⚙","Application configuration"]];
+const taskOptions=[["general","General chat"],["coding","Coding"],["research","Research"],["image_creation","Image creation"],["video_creation","Video creation"],["audio_creation","Audio creation"],["document_work","Documents"],["learning","Learning"],["planning","Planning"]];
+function AdminApp(){
+const[session,setSession]=useState(null),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[status,setStatus]=useState(""),[busy,setBusy]=useState(false),[checking,setChecking]=useState(true),[section,setSection]=useState("Overview"),[query,setQuery]=useState(""),[models,setModels]=useState([]),[modelsLoading,setModelsLoading]=useState(false),[modelError,setModelError]=useState(""),[saving,setSaving]=useState(false),[showForm,setShowForm]=useState(false),[form,setForm]=useState({name:"",provider:"OpenAI-compatible",model:"",baseUrl:"",apiKey:"",tasks:["general","coding","research"],priority:"100",enabled:false});
+const isAdmin=session?.user?.app_metadata?.role==="admin",active=sections.find(x=>x[0]===section)||sections[0];
+useEffect(()=>{if(!supabase){setStatus("Add the Supabase build variables to this Cloudflare admin project.");setChecking(false);return;}supabase.auth.getSession().then(({data,error})=>{if(error)setStatus(error.message);setSession(data?.session||null);setChecking(false);}).catch(()=>{setStatus("Could not verify your admin session.");setChecking(false);});const{data:{subscription}}=supabase.auth.onAuthStateChange((_e,next)=>setSession(next));return()=>subscription.unsubscribe();},[]);
+async function signIn(e){e.preventDefault();setBusy(true);setStatus("");const{data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});setBusy(false);if(error){setStatus(error.message);return;}setSession(data.session);setPassword("");}
+async function signOut(){await supabase?.auth.signOut();setSession(null);setModels([]);}
+async function api(path="/api/admin/ai-models",options={}){const r=await fetch(path,{...options,headers:{"Content-Type":"application/json",Authorization:"Bearer "+session?.access_token,...(options.headers||{})}});const d=await r.json().catch(()=>({error:"Invalid admin response."}));if(!r.ok)throw Error(d.error||"Request failed.");return d;}
+async function loadModels(){if(!session?.access_token)return;setModelsLoading(true);setModelError("");try{const d=await api();setModels(Array.isArray(d.models)?d.models:[]);}catch(e){setModelError(e.message);}finally{setModelsLoading(false);}}
+useEffect(()=>{if(isAdmin&&section==="AI services")loadModels();},[isAdmin,section,session?.access_token]);
+function update(k,v){setForm(s=>({...s,[k]:v}));}
+function toggleTask(t){setForm(s=>({...s,tasks:s.tasks.includes(t)?s.tasks.filter(x=>x!==t):[...s.tasks,t]}));}
+async function addModel(e){e.preventDefault();setSaving(true);setModelError("");try{await api("/api/admin/ai-models",{method:"POST",body:JSON.stringify(form)});setForm({name:"",provider:"OpenAI-compatible",model:"",baseUrl:"",apiKey:"",tasks:["general","coding","research"],priority:"100",enabled:false});setShowForm(false);await loadModels();}catch(e){setModelError(e.message);}finally{setSaving(false);}}
+async function changeModel(m,patch){setModelError("");try{await api("/api/admin/ai-models/"+m.id,{method:"PATCH",body:JSON.stringify(patch)});await loadModels();}catch(e){setModelError(e.message);}}
+async function removeModel(m){if(!window.confirm("Remove "+m.name+" from the optional model registry?"))return;try{await api("/api/admin/ai-models/"+m.id,{method:"DELETE"});await loadModels();}catch(e){setModelError(e.message);}}
+if(checking)return <main className="admin-page"><div className="admin-card">Checking secure admin session…</div></main>;
+return <main className="admin-page"><header className="admin-top"><div className="brand-mark">D</div><div><strong>DivaLiskid AI</strong><span>SEPARATE ADMIN APPLICATION</span></div><a href="https://divaliskid-ai.bellanisky85.workers.dev/" target="_blank" rel="noreferrer">Open AI app ↗</a></header>
+{!session?<form className="admin-card login-card" onSubmit={signIn}><span className="eyebrow">RESTRICTED ACCESS</span><h1>Admin sign in</h1><p>Use an account with the administrator role assigned through a trusted server-side process.</p><label>Email address<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy||!supabase}>{busy?"Signing in…":"Sign in securely"}</button>{status&&<p className="status" role="alert">{status}</p>}</form>
+:!isAdmin?<section className="admin-card login-card"><span className="eyebrow">ACCESS RESTRICTED</span><h1>Administrator role required</h1><p>This account does not have <code>app_metadata.role = admin</code>. Ask the project owner to grant the role through a trusted server-side Supabase process.</p><button className="secondary" onClick={signOut}>Sign out</button></section>
+:<div className="admin-shell"><aside className="admin-nav"><div className="nav-caption">ADMINISTRATION</div>{sections.map(x=><button key={x[0]} className={section===x[0]?"selected":""} onClick={()=>setSection(x[0])}><span>{x[1]}</span>{x[0]}</button>)}<div className="nav-foot">Protected administrator workspace</div></aside><section className="admin-content"><div className="welcome"><div><span className="eyebrow">CONTROL CENTRE</span><h1>{section}</h1><p>{active[2]}</p></div><button className="secondary" onClick={signOut}>Sign out</button></div>
+{section==="Overview"?<><div className="admin-stats"><article><small>Signed-in administrator</small><strong>{session.user.email}</strong><span>Authenticated session</span></article><article><small>Main AI engine</small><strong>Diva Native Engine</strong><span>Always remains the core engine</span></article><article><small>Optional integrations</small><strong>Owner managed</strong><span>Open AI services to manage models</span></article></div><div className="admin-card"><h2>Administration workspace</h2><p>Owner-only controls and protected server operations.</p><div className="setup-list">{sections.slice(1).map(x=><button key={x[0]} onClick={()=>setSection(x[0])}><span>{x[1]}</span><div><strong>{x[0]}</strong><small>{x[2]}</small></div><b>→</b></button>)}</div></div></>
+:<div className="admin-card section-card"><div className="section-title"><span className="tile-icon">{active[1]}</span><div><h2>{section}</h2><p>{active[2]}</p></div></div>
+{section==="AI services"&&<div className="ai-manager"><div className="native-engine"><div><span className="eyebrow">MAIN ENGINE · ALWAYS ON</span><h3>Diva Native Engine</h3><p>Diva Native Engine remains the main engine. Optional integrations do not replace it or become active automatically.</p></div><span className="engine-state">CORE ENGINE</span></div>
+<div className="model-heading"><div><h3>Optional AI models & providers</h3><p>Add compatible AI services whenever you choose. Only this administrator can manage them.</p></div><button onClick={()=>setShowForm(v=>!v)}>{showForm?"Close form":"+ Add model"}</button></div>
+{modelError&&<p className="status model-error" role="alert">{modelError}</p>}
+{showForm&&<form className="model-form" onSubmit={addModel}><div className="form-grid">
+<label>Display name<input value={form.name} onChange={e=>update("name",e.target.value)} placeholder="e.g. Gemini Flash" required maxLength={100}/></label>
+<label>Provider<input value={form.provider} onChange={e=>update("provider",e.target.value)} placeholder="e.g. Google Gemini" required maxLength={80}/></label>
+<label>Model identifier<input value={form.model} onChange={e=>update("model",e.target.value)} placeholder="Provider model ID" required maxLength={200}/></label>
+<label>API endpoint<input type="url" value={form.baseUrl} onChange={e=>update("baseUrl",e.target.value)} placeholder="https://api.example.com/v1/chat/completions" required/></label>
+<label className="full-field">API key<input type="password" autoComplete="new-password" value={form.apiKey} onChange={e=>update("apiKey",e.target.value)} placeholder="Stored encrypted; never shown again" required/></label>
+<label>Routing priority<input type="number" min="1" max="10000" value={form.priority} onChange={e=>update("priority",e.target.value)}/></label></div>
+<fieldset><legend>Tasks this optional model may support</legend><div className="task-grid">{taskOptions.map(([v,label])=><label key={v}><input type="checkbox" checked={form.tasks.includes(v)} onChange={()=>toggleTask(v)}/>{label}</label>)}</div></fieldset>
+<label className="enable-check"><input type="checkbox" checked={form.enabled} onChange={e=>update("enabled",e.target.checked)}/> Enable this optional integration in the registry</label>
+<p className="form-hint">Use a compatible HTTPS Chat Completions endpoint. Credentials are encrypted on the admin server and never returned to the browser.</p><button disabled={saving}>{saving?"Saving securely…":"Save optional model"}</button></form>}
+<div className="model-list-heading"><strong>Registered optional models</strong><button className="secondary small-button" onClick={loadModels} disabled={modelsLoading}>{modelsLoading?"Refreshing…":"Refresh"}</button></div>
+{modelsLoading?<p className="pending">Loading model registry…</p>:models.length===0?<div className="empty-models"><strong>No optional models added yet</strong><p>Diva Native Engine remains the main engine. Add an additional AI service whenever you choose.</p></div>:<div className="model-list">{models.map(m=><article className="model-row" key={m.id}><div className="model-info"><strong>{m.name}</strong><span>{m.provider} · {m.model}</span><small>{m.base_url}</small><small>Tasks: {(m.tasks||[]).join(", ")||"Not assigned"} · Priority {m.priority}</small></div><div className="model-actions"><label className="switch-label"><input type="checkbox" checked={m.enabled} onChange={e=>changeModel(m,{enabled:e.target.checked})}/> Enabled</label><button className="danger-button" onClick={()=>removeModel(m)}>Remove</button></div></article>)}</div>}
+<p className="form-hint">This milestone saves and manages the optional model registry. Runtime routing is a separate integration step; adding a model here does not silently switch chats away from Diva Native Engine.</p></div>}
+{section==="Users"&&<><label className="admin-search">Find an account<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search by email or user ID"/></label><p className="pending">User directory API not connected.</p></>}
+{section==="Usage"&&<p>Usage charts will be populated from server-side metering.</p>}{section==="Media jobs"&&<p>Media job records will appear after their services are connected.</p>}{section==="Devices"&&<p>Only devices explicitly linked by their owner and sessions they approve will appear here.</p>}{section==="Audit history"&&<p>AI-model changes are recorded in the protected audit table. Other audit categories will appear when connected.</p>}{section==="Configuration"&&<p>Configuration controls require server-side validation, role checks and audit logging. Private API keys are never exposed in this browser interface.</p>}
+</div>}<p className="security-note">Admin actions require server-side authorization and audit logging. Optional model credentials are encrypted and never exposed to ordinary users.</p></section></div>}
+<footer>© DivaLiskid AI · Separate administrator application</footer></main>}
+createRoot(document.getElementById("root")).render(<AdminApp/>);

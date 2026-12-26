@@ -1,0 +1,38 @@
+name: Build DivaLiskid AI Admin App
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "admin/**"
+      - ".github/workflows/admin-build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "admin/**"
+      - ".github/workflows/admin-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build admin application
+        env:
+          VITE_SUPABASE_URL: https://ftyqrdsspyxjcxnncywx.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_UV9Jylh9-zNuLaEs3oLydw_JRfJuWK
+        run: npm run build

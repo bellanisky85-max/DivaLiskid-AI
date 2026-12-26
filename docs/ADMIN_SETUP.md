@@ -39,3 +39,31 @@ Sign out of the admin app and sign in again after changing the role so Supabase 
 - No privileged admin operation is exposed as a working control until server-side authorization and audit logging are connected.
 
 Never place a Supabase service-role key in the browser or in a public GitHub file.
+
+
+## Owner-only AI model manager
+
+The AI services section lets the owner register optional OpenAI-compatible chat-completion endpoints, assign task categories, set routing priority, enable or disable an entry, rotate its API key, and remove it. Diva Native Engine remains the main engine. The registry does not silently change the main engine.
+
+### One-time database setup
+
+Run the SQL migration `supabase/migrations/202612260001_admin_ai_model_registry.sql` in the Supabase SQL Editor after the initial app-data migration. It creates the private model registry and administrator audit log. Browser roles have no access to provider credentials.
+
+### Cloudflare Admin Worker secrets
+
+In Cloudflare Dashboard, open the `divaliskid-ai-admin` Worker, then **Settings → Variables and Secrets**. Add these as encrypted secrets (not plain variables):
+
+- `SUPABASE_SERVICE_ROLE_KEY`: the Supabase project's service-role secret. It must never be placed in GitHub or browser build variables.
+- `DIVA_CONFIG_ENCRYPTION_KEY`: a long, random secret used to encrypt provider API keys before they are stored. Keep a secure backup; changing it makes previously stored keys unreadable.
+
+The Supabase URL and publishable/anon key are public configuration values in `admin/wrangler.toml`. The service-role key and encryption key are server-only secrets.
+
+After applying the migration and setting both secrets, deploy the admin Worker again. The AI Model Manager will then be able to load and save model entries. If either secret or the migration is missing, the UI reports a configuration error rather than pretending a model was saved.
+
+### Current scope
+
+- Admin-only model registry: add, list, enable/disable, and remove compatible optional model entries.
+- Provider API keys are encrypted server-side and never returned to the browser.
+- Each model can be assigned task categories and a routing priority.
+- All create/update/delete operations are written to the protected admin audit log.
+- Runtime routing of saved registry entries through the main Diva Native Engine/Core is a separate integration step; registering a model alone does not activate it for user chats.
