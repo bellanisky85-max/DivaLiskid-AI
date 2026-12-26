@@ -40,6 +40,8 @@ If the intended owner account has not been granted the admin role, an authorized
 
 The automated Node test suite runs with `npm test`. Both web build and Cloudflare deployment workflows run the tests before building/deploying.
 
-## Current limitation
+## Code proposal milestone
 
-This milestone does not yet generate or apply code patches. The next milestone should generate a diff on an isolated branch, run tests, display the exact diff and risk summary, and create a draft pull request only after a separate explicit approval. Production deployment must remain a separate approval.
+The admin-only proposal endpoint reads a bounded allowlist of current source files and asks a configured free provider for a unified diff. The Worker validates that the diff only references existing allowlisted files and rejects path traversal, file additions/deletions, renames, and unsupported paths. The app displays the proposed diff, risk label, summary, base commit, and suggested tests.
+
+This endpoint does not write to GitHub, create branches, run tests, create pull requests, or deploy. AI-generated diffs are untrusted proposals, not verified code. The next milestone must apply an approved proposal only to an isolated branch, run `npm test` and `npm run build`, preserve the base commit for rollback, and request separate approval before a pull request is merged. Production deployment remains a separate approval.
