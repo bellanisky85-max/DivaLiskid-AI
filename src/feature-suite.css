@@ -65,3 +65,11 @@
 .self-improve-next{background:#fafafa}
 .self-improve-next p{margin-bottom:0}
 @media(max-width:560px){.self-improve-intro,.self-improve-report,.self-improve-next{padding:14px}.self-improve-intro h2{font-size:20px}.self-improve-report-head{align-items:flex-start}.self-improve-files li{align-items:flex-start;flex-direction:column;gap:2px}}
+
+
+/* Self-improvement proposal review */
+.self-improve-task-label{display:block;font-size:12px;font-weight:700;color:#444;margin:14px 0 7px}
+.self-improve-task{display:block;box-sizing:border-box;width:100%;min-height:112px;resize:vertical;border:1px solid #ddd;border-radius:11px;padding:12px;font:inherit;font-size:13px;line-height:1.6;color:#171717;background:#fff;margin-bottom:12px}
+.self-improve-proposal{margin-top:18px;padding-top:16px;border-top:1px solid #eee}
+.self-improve-diff-title{display:block;font-size:12px;margin:15px 0 8px}
+.self-improve-diff{max-height:480px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#101828;color:#e5e7eb;border-radius:11px;padding:13px;font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
