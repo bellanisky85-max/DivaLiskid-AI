@@ -80,7 +80,7 @@ const builtInCatalog = [
   { id: "qwen3.8-27b", name: "Qwen 3.8 27B", provider: "Cloudflare Workers AI", model: "@cf/qwen/qwen3.8-27b", tasks: ["general","coding","research","learning"], category: "Multimodal", description: "General assistant model with vision and multilingual capabilities." },
   { id: "flux-2-klein-4b", name: "FLUX.2 Klein 4B", provider: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-2-klein-4b", tasks: ["image_creation"], category: "Image", description: "Fast image generation and editing model." }
 ];
-\nconst allowedTasks = new Set(["general", "coding", "research", "image_creation", "video_creation", "audio_creation", "document_work", "learning", "planning"]);
+const allowedTasks = new Set(["general", "coding", "research", "image_creation", "video_creation", "audio_creation", "document_work", "learning", "planning"]);
 
 function validateModel(input, requireKey = true) {
   const name = String(input?.name || "").trim();
