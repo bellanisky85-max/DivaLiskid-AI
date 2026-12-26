@@ -118,7 +118,7 @@ export default function SelfImprovementWorkspace() {
         </div>
         <small>{repositories.length} repositories available to this GitHub token. Write actions require repository write permission.</small>
       </div>
-      <div className="self-improve-boundary"><strong>Approval boundary:</strong> this stage is proposal-only. It cannot write to GitHub, create commits, merge changes or deploy. Proposed lines must be reviewed and tested before a later approval step.</div>
+      <div className="self-improve-boundary"><strong>Approval boundary:</strong> proposals do not change GitHub until you approve them. After approval, Diva creates an isolated branch and draft pull request. GitHub Actions then runs the automated test suite and production build on that branch; it does not deploy. Merging and production deployment remain separate approvals.</div>
       <button className="self-improve-run" onClick={inspectRepository} disabled={loading || proposalLoading || !selectedRepository}>{loading ? "Inspecting repository…" : "Inspect selected repository"}</button>
       {status && <p className="self-improve-status" role="status">{status}</p>}
       {error && <div className="self-improve-error" role="alert">{error}</div>}
@@ -130,7 +130,7 @@ export default function SelfImprovementWorkspace() {
       <button className="self-improve-run" onClick={generateProposal} disabled={proposalLoading || loading || task.trim().length < 12 || !selectedRepository}>{proposalLoading ? "Preparing proposal…" : "Generate code proposal"}</button>
 
       {proposal && proposal.patch && <button className="self-improve-run" onClick={applyReviewedProposal} disabled={applyLoading || proposalLoading || loading}>{applyLoading ? "Creating isolated branch…" : "Apply reviewed proposal & open draft PR"}</button>}
-      {applyResult && <div className="self-improve-boundary" role="status"><strong>Draft PR #{applyResult.pullRequest.number} created.</strong> Branch: <code>{applyResult.branch}</code>. Production remains unchanged and no deployment has occurred. <a href={applyResult.pullRequest.url} target="_blank" rel="noreferrer">Review draft pull request</a></div>}
+      {applyResult && <div className="self-improve-boundary" role="status"><strong>Draft PR #{applyResult.pullRequest.number} created.</strong> Branch: <code>{applyResult.branch}</code>. Automated tests and a production build are triggered by GitHub Actions; check their live result before merging. Production remains unchanged and no deployment has occurred. <a href={applyResult.pullRequest.url} target="_blank" rel="noreferrer">Review draft pull request</a> · <a href={applyResult.pullRequest.url + "/checks"} target="_blank" rel="noreferrer">View automated test and build checks</a></div>}
       {proposal && <div className="self-improve-proposal">
         <div className="self-improve-report-head"><div><span>REVIEW BEFORE APPROVAL</span><h3>Proposed change</h3></div><span className="self-improve-readonly">{proposal.risk} risk</span></div>
         <p className="self-improve-report-body">{proposal.summary}</p>
@@ -147,6 +147,6 @@ export default function SelfImprovementWorkspace() {
       <div className="self-improve-report-body">{report}</div>
       <div className="self-improve-files"><strong>Files actually inspected</strong><ul>{files.map(file => <li key={file.path}><code>{file.path}</code><span>{file.bytes} bytes</span></li>)}</ul></div>
     </section>}
-    <div className="self-improve-next"><strong>Next stage: isolated branch, automated checks and approval</strong><p>The next upgrade will validate a proposal, apply it only to a disposable development branch, run project tests and build, preserve the base revision for rollback, and present a draft pull request for your separate approval. Live deployment remains a separate approval.</p></div>
+    <div className="self-improve-next"><strong>Verification stage: isolated branch and automated checks</strong><p>When you approve a proposal, Diva applies it to a separate branch and opens a draft pull request. GitHub Actions runs <code>npm test</code> and <code>npm run build</code> against that proposed branch. These checks report actual results in the pull request; they do not merge changes or deploy the live app. Review the diff and successful checks before deciding whether to merge.</p></div>
   </div>;
 }

@@ -1,0 +1,39 @@
+name: Self-improvement proposal checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: self-improvement-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Tests and production build (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out proposed branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run automated test suite
+        run: npm test
+
+      - name: Build production assets without deploying
+        env:
+          VITE_SUPABASE_URL: https://ftyqrdsspyxjcxnncywx.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_UV9Jylh9-zNuLaEs3oLydw_JrRfJuWK
+        run: npm run build
