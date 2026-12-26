@@ -61,11 +61,12 @@ export default {
 
       // Free-only AI route: never call the paid OpenAI API from this Worker.
       const openRouterKey = env.OPENROUTER_API_KEY;
+      const geminiKey = env.GEMINI_API_KEY;
       const supabaseUrl = env.VITE_SUPABASE_URL;
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
 
-      if (!openRouterKey || !supabaseUrl || !supabaseKey) {
-        return Response.json({ error: "Server configuration is incomplete." }, { status: 500 });
+      if ((!openRouterKey && !geminiKey) || !supabaseUrl || !supabaseKey) {
+        return Response.json({ error: "Server configuration is incomplete. Add at least one free AI provider key." }, { status: 500 });
       }
 
       const auth = request.headers.get("Authorization") || "";
@@ -135,53 +136,105 @@ Your name is DivaLiskid AI.`
         };
 
         const messagesForAI = [systemMessage, ...safeMessages];
-        const requestHeaders = {
-          Authorization: `Bearer ${openRouterKey}`,
-          "Content-Type": "application/json",
-          "X-Title": "DivaLiskid AI"
-        };
-        let aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-          method: "POST",
-          headers: requestHeaders,
-          body: JSON.stringify({
-            model: selectedModel,
-            messages: messagesForAI,
-            max_tokens: 16384
-          })
-        });
-
-        // If a specialist free endpoint is temporarily unavailable, retry through
-        // OpenRouter's free-only router. This fallback cannot select a paid model.
+        let replyText = "";
+        let engine = "";
+        let model = "";
         let fallbackUsed = false;
-        if (!aiResponse.ok && selectedModel !== "openrouter/free") {
-          aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        let providerFailure = null;
+
+        // First try the task-selected OpenRouter free model when configured.
+        if (openRouterKey) {
+          const requestHeaders = {
+            Authorization: `Bearer ${openRouterKey}`,
+            "Content-Type": "application/json",
+            "X-Title": "DivaLiskid AI"
+          };
+          let aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
             method: "POST",
             headers: requestHeaders,
             body: JSON.stringify({
-              model: "openrouter/free",
+              model: selectedModel,
               messages: messagesForAI,
               max_tokens: 16384
-            })
+            }),
+            signal: AbortSignal.timeout(45000)
           });
-          fallbackUsed = true;
-        }
-        const selectedEngine = `OpenRouter Free Router · ${routeLabel}`;
 
-        if (!aiResponse || !aiResponse.ok) {
+          // A failed specialist request may retry through OpenRouter's free-only router.
+          if (!aiResponse.ok && selectedModel !== "openrouter/free") {
+            aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+              method: "POST",
+              headers: requestHeaders,
+              body: JSON.stringify({
+                model: "openrouter/free",
+                messages: messagesForAI,
+                max_tokens: 16384
+              }),
+              signal: AbortSignal.timeout(45000)
+            });
+            fallbackUsed = true;
+          }
+
+          if (aiResponse.ok) {
+            const result = await aiResponse.json();
+            const messageContent = result.choices?.[0]?.message?.content;
+            replyText = Array.isArray(messageContent)
+              ? messageContent.map(part => typeof part === "string" ? part : (part.text || "")).join("\n")
+              : (messageContent || "");
+            engine = `OpenRouter Free Router · ${routeLabel}`;
+            model = result.model || selectedModel;
+          } else {
+            providerFailure = `OpenRouter returned HTTP ${aiResponse.status}`;
+          }
+        }
+
+        // Gemini Developer API is the free-provider fallback. The API key stays server-side.
+        if (!replyText && geminiKey) {
+          const geminiContents = safeMessages.map(message => ({
+            role: message.role === "assistant" ? "model" : "user",
+            parts: [{ text: message.content }]
+          }));
+          const geminiResponse = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": geminiKey
+              },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemMessage.content }] },
+                contents: geminiContents,
+                generationConfig: { maxOutputTokens: 8192 }
+              }),
+              signal: AbortSignal.timeout(45000)
+            }
+          );
+          if (geminiResponse.ok) {
+            const result = await geminiResponse.json();
+            replyText = (result.candidates?.[0]?.content?.parts || [])
+              .map(part => part.text || "")
+              .join("\n")
+              .trim();
+            engine = "Google Gemini API · Free tier";
+            model = "gemini-2.5-flash";
+            fallbackUsed = Boolean(openRouterKey);
+          } else {
+            providerFailure = `Gemini returned HTTP ${geminiResponse.status}`;
+          }
+        }
+
+        if (!replyText) {
           return Response.json({
-            error: "DivaLiskid AI could not reach an available free AI provider. Please try again later."
+            error: "DivaLiskid AI could not reach an available free AI provider. Check the provider's free-tier quota and try again.",
+            providerStatus: providerFailure || "No free provider key is configured."
           }, { status: 502 });
         }
 
-        const result = await aiResponse.json();
-        const messageContent = result.choices?.[0]?.message?.content;
-        const replyText = Array.isArray(messageContent)
-          ? messageContent.map(part => typeof part === "string" ? part : (part.text || "")).join("\n")
-          : messageContent;
         return Response.json({
-          reply: replyText || "No response received.",
-          engine: selectedEngine,
-          model: result.model || selectedModel,
+          reply: replyText,
+          engine,
+          model,
           tier: "free",
           fallbackUsed
         });
