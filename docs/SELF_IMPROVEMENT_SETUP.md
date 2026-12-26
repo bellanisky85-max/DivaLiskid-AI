@@ -2,9 +2,9 @@
 
 The first in-app self-improvement milestone is read-only repository inspection. It reads a fixed allowlist of source/configuration files and asks a configured free AI provider for an evidence-based review. It does not write to GitHub, create branches, merge pull requests, or deploy.
 
-## Required Cloudflare runtime secret
+## Optional Cloudflare runtime secret
 
-Create a GitHub fine-grained personal access token restricted to this repository:
+The current DivaLiskid-AI repository is public, so read-only inspection can work without a GitHub token. GitHub may apply unauthenticated API rate limits. If the repository becomes private or you need higher API limits, create a fine-grained personal access token restricted to this repository:
 
 - Repository access: Only select repositories → `DivaLiskid-AI`
 - Repository permissions:
@@ -12,7 +12,7 @@ Create a GitHub fine-grained personal access token restricted to this repository
   - Metadata: Read-only (GitHub requires this)
 - Do not grant Contents: write, Actions: write, Administration, or other permissions for this inspection-only milestone.
 
-In Cloudflare Workers & Pages, open the `divaliskid-ai` Worker → Settings → Variables and Secrets → Runtime variables and secrets. Add:
+If you create a token, in Cloudflare Workers & Pages open the `divaliskid-ai` Worker → Settings → Variables and Secrets → Runtime variables and secrets. Add:
 
 - Name: `GITHUB_TOKEN`
 - Type: Secret
@@ -22,7 +22,7 @@ Optional runtime variables:
 - `GITHUB_REPOSITORY`: defaults to `bellanisky85-max/DivaLiskid-AI`
 - `GITHUB_BRANCH`: defaults to `main`
 
-Never put the token in Vite build variables, browser code, GitHub commits, chat messages, or screenshots.
+Never put the token in Vite build variables, browser code, GitHub commits, chat messages, or screenshots. The token is optional for the currently public repository.
 
 ## Administrator access
 
