@@ -1,3 +1,35 @@
+// DivaLiskid Core: first-party task understanding and workflow selection.
+function classifyDivaTask(text) {
+  const t = String(text || "").toLowerCase();
+  const rules = [
+    ["coding", /\b(code|coding|program|programming|debug|bug|stack trace|javascript|typescript|python|react|html|css|sql|api|github|build an app|software|function|compile|terminal|recode|refactor)\b/],
+    ["research", /\b(research|analy[sz]e|compare|evidence|sources|investigate|technical analysis|architecture|strategy|deep dive)\b/],
+    ["image_creation", /\b(image|picture|illustration|logo|poster|artwork|draw|visual design)\b/],
+    ["video_creation", /\b(video|film|animation|motion clip|movie)\b/],
+    ["audio_creation", /\b(audio|music|song|voiceover|sound effect|podcast)\b/],
+    ["document_work", /\b(document|pdf|spreadsheet|report|presentation|file|resume|letter)\b/],
+    ["learning", /\b(explain|teach|learn|lesson|study|quiz|tutor)\b/],
+    ["planning", /\b(plan|organize|schedule|roadmap|steps|strategy|project)\b/]
+  ];
+  for (const [task, pattern] of rules) if (pattern.test(t)) return task;
+  return "general";
+}
+
+function divaTaskGuidance(task) {
+  const guidance = {
+    coding: "CODING WORKFLOW: clarify essential requirements; inspect supplied code; propose safe changes; provide runnable code and tests. Never claim repository edits or deployment unless tools actually performed them. Require approval before changing live production code.",
+    research: "RESEARCH WORKFLOW: break the question into subquestions, distinguish verified facts from assumptions, cite sources only when live research tools were used, compare evidence and state uncertainty.",
+    image_creation: "IMAGE WORKFLOW: prepare a visual brief with subject, composition, style, aspect ratio and constraints. Never claim an image was generated unless a generation service returned it.",
+    video_creation: "VIDEO WORKFLOW: prepare a storyboard and prompt with scenes, motion, camera, duration, aspect ratio and continuity. Never claim a video was rendered unless a video engine returned it.",
+    audio_creation: "AUDIO WORKFLOW: define deliverable, voice or musical direction, structure, duration and output format. Never claim audio was generated unless an audio engine returned it.",
+    document_work: "DOCUMENT WORKFLOW: identify format and audience, organize content, preserve supplied facts and produce a usable document.",
+    learning: "LEARNING WORKFLOW: teach in clear steps, adapt to the learner, use examples and offer practice.",
+    planning: "PLANNING WORKFLOW: define the outcome, sequence tasks, identify dependencies and risks, and make the next action concrete.",
+    general: "GENERAL WORKFLOW: understand the goal, answer directly and turn complex requests into practical steps."
+  };
+  return guidance[task] || guidance.general;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -66,27 +98,14 @@ export default {
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
 
       if ((!openRouterKey && !geminiKey) || !supabaseUrl || !supabaseKey) {
-        return Response.json({ error: "Server configuration is incomplete. Add at least one free AI provider key." }, { status: 500 });
-      }
+        return Response.json({ error: "Server configuration is incomplete. Add at least one free AI provider key." }, { statu        // DivaLiskid Core understands the task first, then selects a suitable free route.
+        const coreTask = classifyDivaTask(taskText);
+        let selectedModel = "openrouter/free";
+        let routeLabel = "General";
+        if (coreTask === "coding") { selectedModel = "recursive/flint-v1.1:free"; routeLabel = "Coding specialist"; }
+        else if (coreTask === "research") { selectedModel = "z-ai/glm-5.3:free"; routeLabel = "Reasoning and research specialist"; }
 
-      const auth = request.headers.get("Authorization") || "";
-      const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-      if (!token) return Response.json({ error: "Please sign in first." }, { status: 401 });
-
-      try {
-        const userCheck = await fetch(`${supabaseUrl}/auth/v1/user`, {
-          headers: { apikey: supabaseKey, Authorization: `Bearer ${token}` }
-        });
-        if (!userCheck.ok) return Response.json({ error: "Please sign in again." }, { status: 401 });
-
-        const rawBody = await request.text();
-        if (rawBody.length > 1_000_000) {
-          return Response.json({ error: "This conversation request is too large. Start a new chat or shorten very long messages." }, { status: 413 });
-        }
-
-        const body = JSON.parse(rawBody);
-        const messages = body.messages;
-        if (!Array.isArray(messages) || messages.length === 0) {
+ if (!Array.isArray(messages) || messages.length === 0) {
           return Response.json({ error: "Please send a message." }, { status: 400 });
         }
 
@@ -137,7 +156,7 @@ export default {
           role: "system",
           content: `You are DivaLiskid AI: one unified, highly capable assistant.
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
-The user should never need to select an AI model. Do not claim to be ChatGPT or another provider. This request is routed through ${geminiTestRequested ? "Google Gemini API for an explicitly requested provider test" : "OpenRouter using free model variants, with Google Gemini as a free-tier fallback when OpenRouter is unavailable"}. The underlying third-party model may vary by task and availability. If asked what powers a reply, explain the actual engine and model shown by the app. Never claim DivaLiskid AI owns, trained, or fine-tuned the underlying model.
+The user should never need to select an AI model. Do not claim to be ChatGPT or another provider. You are coordinated by DivaLiskid Core, the first-party orchestration and task-intelligence layer. Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} Core is not itself a trained language model; identify the actual inference engine honestly. This request is routed through ${geminiTestRequested ? "Google Gemini API for an explicitly requested provider test" : "OpenRouter using free model variants, with Google Gemini as a free-tier fallback when OpenRouter is unavailable"}. The underlying third-party model may vary by task and availability. If asked what powers a reply, explain the actual engine and model shown by the app. Never claim DivaLiskid AI owns, trained, or fine-tuned the underlying model.
 For coding, provide correct, runnable solutions and explain assumptions. For research, distinguish established facts from uncertainty and never pretend to have searched the live web unless a search tool was actually used. For complex reasoning, structure the answer and check it for consistency.
 Be accurate, useful, direct, and honest. Never claim to have performed actions you have not performed. Respect privacy, consent, and device permissions. Never request passwords, banking credentials or private device information.
 Your name is DivaLiskid AI.`
@@ -189,7 +208,7 @@ Your name is DivaLiskid AI.`
             replyText = Array.isArray(messageContent)
               ? messageContent.map(part => typeof part === "string" ? part : (part.text || "")).join("\n")
               : (messageContent || "");
-            engine = `OpenRouter Free Router · ${routeLabel}`;
+            engine = `DivaLiskid Core → OpenRouter Free Router · ${routeLabel}`;
             model = result.model || selectedModel;
           } else {
             providerFailure = `OpenRouter returned HTTP ${aiResponse.status}`;
@@ -224,7 +243,7 @@ Your name is DivaLiskid AI.`
               .map(part => part.text || "")
               .join("\n")
               .trim();
-            engine = "Google Gemini API · Free tier";
+            engine = "DivaLiskid Core → Google Gemini API · Free tier";
             model = "gemini-3.5-flash-lite";
             fallbackUsed = Boolean(openRouterKey);
           } else {
@@ -244,7 +263,13 @@ Your name is DivaLiskid AI.`
           engine,
           model,
           tier: "free",
-          fallbackUsed
+          fallbackUsed,
+          core: {
+            name: "DivaLiskid Core",
+            version: "1.0",
+            task: coreTask,
+            capabilities: ["task understanding", "workflow guidance", "coding assistance", "research structuring", "creative prompting", "document assistance", "learning support", "free-provider routing"]
+          }
         });
       } catch {
         return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
