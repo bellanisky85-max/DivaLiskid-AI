@@ -116,10 +116,10 @@ export default {
         // General chat remains on OpenRouter's free router, which chooses a compatible free model.
         let selectedModel = "openrouter/free";
         let routeLabel = "General";
-        if (/\\b(code|coding|program|programming|debug|bug|stack trace|javascript|typescript|python|react|html|css|sql|api|github|build an app|software|function|compile|terminal)\\b/.test(taskText)) {
+        if (/\b(code|coding|program|programming|debug|bug|stack trace|javascript|typescript|python|react|html|css|sql|api|github|build an app|software|function|compile|terminal)\b/.test(taskText)) {
           selectedModel = "recursive/flint-v1.1:free";
           routeLabel = "Coding specialist";
-        } else if (/\\b(research|analy[sz]e|reasoning|think deeply|compare evidence|technical analysis|architecture|数学|proof|derive|complex problem|strategy)\\b/.test(taskText)) {
+        } else if (/\b(research|analy[sz]e|reasoning|think deeply|compare evidence|technical analysis|architecture|数学|proof|derive|complex problem|strategy)\b/.test(taskText)) {
           selectedModel = "z-ai/glm-5.3:free";
           routeLabel = "Reasoning and research specialist";
         }
