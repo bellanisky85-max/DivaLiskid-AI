@@ -123,9 +123,9 @@ Your name is DivaLiskid AI.`
         let aiResponse;
         let selectedEngine = "DivaLiskid free AI router";
         let selectedModel = "openrouter/free";
+        let openAIDiagnostic = "";
 
-        // Try the configured OpenAI model first. If it is unavailable, over budget,
-        // or rate-limited, automatically fall back to the free OpenRouter router.
+        // Try OpenAI first and retain a safe, user-readable reason if it fails.
         if (openAIKey && openAIModel) {
           aiResponse = await fetch("https://api.openai.com/v1/responses", {
             method: "POST",
@@ -145,6 +145,22 @@ Your name is DivaLiskid AI.`
           if (aiResponse.ok) {
             selectedEngine = "OpenAI API";
             selectedModel = openAIModel;
+          } else {
+            let errorInfo = {};
+            try {
+              const errorBody = await aiResponse.clone().json();
+              errorInfo = errorBody?.error || {};
+            } catch {}
+            const code = String(errorInfo.code || errorInfo.type || "").toLowerCase();
+            const status = aiResponse.status;
+            if (status === 401) openAIDiagnostic = "OpenAI rejected the API key (401). Check that the secret is current and copied correctly.";
+            else if (status === 403) openAIDiagnostic = "OpenAI denied this request (403). Check project permissions and model access.";
+            else if (status === 404) openAIDiagnostic = "OpenAI could not find the configured model (404). Check OPENAI_MODEL.";
+            else if (status === 429 && (code.includes("insufficient_quota") || code.includes("billing"))) openAIDiagnostic = "OpenAI API quota or billing limit reached (429). Check API billing and usage limits.";
+            else if (status === 429) openAIDiagnostic = "OpenAI rate limit reached (429). Wait briefly and try again.";
+            else if (status === 400) openAIDiagnostic = "OpenAI rejected the request (400). The model or request settings may be unsupported.";
+            else if (status >= 500) openAIDiagnostic = "OpenAI is temporarily unavailable (" + status + ").";
+            else openAIDiagnostic = "OpenAI request failed (HTTP " + status + ").";
           }
         }
 
@@ -183,7 +199,8 @@ Your name is DivaLiskid AI.`
           reply: replyText || "No response received.",
           engine: selectedEngine,
           model: result.model || selectedModel,
-          fallbackUsed: selectedEngine !== "OpenAI API" && Boolean(openAIKey && openAIModel)
+          fallbackUsed: selectedEngine !== "OpenAI API" && Boolean(openAIKey && openAIModel),
+          openAIDiagnostic: selectedEngine !== "OpenAI API" ? openAIDiagnostic : ""
         });
       } catch {
         return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
