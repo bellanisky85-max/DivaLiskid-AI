@@ -274,7 +274,7 @@ async function handleAiModels(request, env, user) {
     const response = await dbRequest(env, "diva_ai_models?select=model&source=eq.cloudflare_workers_ai");
     if (!response.ok) return json({ error: "Could not check installed models." }, 502);
     const installed = new Set((await response.json()).map(item => item.model));
-    return json({ models: builtInCatalog.map(item => ({ ...item, installed: installed.has(item.model) })) });
+    return json({ models: builtInCatalog.map(item => ({ ...item, installed: installed.has(item.model) || item.id === "gemma-4-26b" })) });
   }
   if (request.method === "POST" && url.pathname.endsWith("/install")) {
     let input;
