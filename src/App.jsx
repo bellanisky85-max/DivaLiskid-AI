@@ -304,7 +304,7 @@ function App() {
         const { value, done } = await reader.read();
         streamDone = done;
         buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
-        const lines = buffer.split(/\\r?\\n/);
+        const lines = buffer.split(/\r?\n/);
         buffer = lines.pop() || "";
         for (const line of lines) processSseLine(line);
       }
