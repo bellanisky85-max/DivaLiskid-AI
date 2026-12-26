@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - "src/**"\n      - "tests/**"
+      - "src/**"
+      - "tests/**"
+      - "tests/**"
       - "public/**"
       - "package.json"
       - "index.html"
@@ -31,7 +33,10 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Run automated tests\n        run: npm test\n\n      - name: Build web app
+      - name: Run automated tests
+        run: npm test
+
+      - name: Build web app
         env:
           VITE_SUPABASE_URL: https://ftyqrdsspyxjcxnncywx.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_UV9Jylh9-zNuLaEs3oLydw_JrRfJuWK
