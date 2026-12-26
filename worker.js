@@ -143,12 +143,10 @@ Your name is DivaLiskid AI.`
         }
 
         const result = await aiResponse.json();
-        const openAIText = typeof result.output_text === "string"
-          ? result.output_text
-          : (result.output || []).flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text || "").join("\\n");
-        const replyText = selectedEngine === "OpenAI API"
-          ? openAIText
-          : result.choices?.[0]?.message?.content;
+        const messageContent = result.choices?.[0]?.message?.content;
+        const replyText = Array.isArray(messageContent)
+          ? messageContent.map(part => typeof part === "string" ? part : (part.text || "")).join("\n")
+          : messageContent;
         return Response.json({
           reply: replyText || "No response received.",
           engine: selectedEngine,
