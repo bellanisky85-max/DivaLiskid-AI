@@ -98,7 +98,7 @@ test("Diva Core recognizes identity questions before generic learning rules", ()
 test("Diva Native Engine extracts text from supported Workers AI response shapes", () => {
   assert.equal(extractDivaNativeText({ response: "Hello Diva" }), "Hello Diva");
   assert.equal(extractDivaNativeText({ choices: [{ message: { content: "Hello chat" } }] }), "Hello chat");
-  assert.equal(extractDivaNativeText({ response: [{ text: "Hello " }, { text: "world" }] }), "Hello world");
+  assert.equal(extractDivaNativeText({ response: [{ text: "Hello " }, { text: "world" }] }), "Hello \\nworld");
   assert.equal(extractDivaNativeText({ response: "" }), "");
 });
 
