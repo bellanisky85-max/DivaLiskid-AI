@@ -234,7 +234,7 @@ function App() {
     const requestController = new AbortController();
     requestControllerRef.current = requestController;
     let requestTimedOut = false;
-    const requestTimeout = window.setTimeout(() => { requestTimedOut = true; requestController.abort(); }, 70000);
+    const requestTimeout = window.setTimeout(() => { requestTimedOut = true; requestController.abort(); }, 120000);
 
     // Save history in parallel: a slow database write must not block the first AI reply.
     let activeConversationId = conversationId;
@@ -265,27 +265,63 @@ function App() {
         body: JSON.stringify({ messages: next }),
         signal: requestController.signal
       });
-      const body = await response.text();
-      let result;
-      try { result = JSON.parse(body); }
-      catch { throw new Error("The AI server returned an invalid response. Please try again."); }
-      if (!response.ok) throw new Error(result.error || "The AI service is unavailable.");
-      if (!result.reply) throw new Error("The AI server did not return a reply.");
+      if (!response.ok) {
+        const body = await response.text();
+        let result = {};
+        try { result = JSON.parse(body); } catch {}
+        throw new Error(result.error || "The AI service is unavailable.");
+      }
+      if (!response.body) throw new Error("Live responses are not supported by this connection. Please try again.");
 
-      // Render the answer immediately, without waiting for cloud history.
-      setMessages([...next, { role: "assistant", content: result.reply, engine: result.engine || "Engine not reported", model: result.model || "" }]);
-      if (voiceChatOpen) { setVoiceCaption(result.reply); setVoiceStatus("DivaLiskid AI is speaking…"); }
+      // Add an empty assistant message immediately, then fill it as tokens arrive.
+      let reply = "";
+      setMessages([...next, { role: "assistant", content: "", engine: "DivaLiskid AI · live response", model: "" }]);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let streamDone = false;
 
+      function processSseLine(line) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) return;
+        const payload = trimmed.slice(5).trim();
+        if (!payload || payload === "[DONE]") return;
+        let packet;
+        try { packet = JSON.parse(payload); } catch { return; }
+        if (packet.error) throw new Error(packet.error.message || "The AI stream returned an error.");
+        const delta = packet.choices?.[0]?.delta?.content;
+        const piece = Array.isArray(delta)
+          ? delta.map(part => typeof part === "string" ? part : part?.text || "").join("")
+          : typeof delta === "string" ? delta : "";
+        if (piece) {
+          reply += piece;
+          setMessages([...next, { role: "assistant", content: reply, engine: "DivaLiskid AI · live response", model: "" }]);
+          if (voiceChatOpen) setVoiceCaption(reply);
+        }
+      }
+
+      while (!streamDone) {
+        const { value, done } = await reader.read();
+        streamDone = done;
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        const lines = buffer.split(/\\r?\\n/);
+        buffer = lines.pop() || "";
+        for (const line of lines) processSseLine(line);
+      }
+      if (buffer) processSseLine(buffer);
+      if (!reply.trim()) throw new Error("The AI provider returned an empty answer. Please try again.");
+
+      // Persist the completed answer after it has already appeared in the chat.
       activeConversationId = await historyPromise;
       if (activeConversationId && session?.user?.id) {
         try {
-          await appendConversationMessage(activeConversationId, session.user.id, "assistant", result.reply);
+          await appendConversationMessage(activeConversationId, session.user.id, "assistant", reply);
           setConversations(items => items.map(item => item.id === activeConversationId ? { ...item, updated_at: new Date().toISOString() } : item).sort((a,b) => new Date(b.updated_at) - new Date(a.updated_at)));
         } catch { historyFailed = true; }
       }
       if (historyFailed) setError("Your reply arrived, but cloud chat history could not be saved. You can continue chatting.");
       if ((voiceOpen || voiceChatOpen) && window.speechSynthesis) {
-        const utterance = new SpeechSynthesisUtterance(result.reply);
+        const utterance = new SpeechSynthesisUtterance(reply);
         utterance.rate = Math.max(0.7, Math.min(1.3, Number(design.voiceSpeed || 1) * (design.voicePersonality === "energetic" ? 1.12 : design.voicePersonality === "calm" ? 0.88 : design.voicePersonality === "professional" ? 0.96 : 1)));
         utterance.pitch = design.voicePersonality === "friendly" ? 1.08 : design.voicePersonality === "calm" ? 0.92 : design.voicePersonality === "energetic" ? 1.15 : design.voicePersonality === "professional" ? 0.98 : 1;
         const voices = window.speechSynthesis.getVoices();
@@ -377,7 +413,7 @@ function App() {
           <div className="messages">
             {messages.length === 0 && <div className="welcome-prompt"><span className="welcome-mark">D</span><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p><div className="suggestion-row"><button onClick={() => setMessage("Help me research this topic: ")}>⌕ Research a topic</button><button onClick={() => setMessage("Help me write some code for: ")}>⌘ Write code</button></div></div>}
             {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p>{item.role === "assistant" && item.engine && <><small className="engine-label">Engine: {item.engine}{item.model ? " · " + item.model : ""}</small></>}</div></div>)}
-            {loading && <div className="thinking"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking…</span></div>}<div ref={messageEndRef}/>
+            {loading && messages[messages.length - 1]?.role !== "assistant" && <div className="thinking"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking…</span></div>}<div ref={messageEndRef}/>
           </div>
           <div className="composer-area">
             {pendingFiles.length > 0 && <div className="pending-files">{pendingFiles.map(file => <div className="file-chip" key={file.id}>📎 <span>{file.name}</span><button onClick={() => setPendingFiles(items => items.filter(item => item.id !== file.id))}>×</button></div>)}</div>}
