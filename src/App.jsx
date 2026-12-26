@@ -108,6 +108,7 @@ function App() {
   const fileInputRef = useRef(null);
   const messageEndRef = useRef(null);
   const recognitionRef = useRef(null);
+  const requestControllerRef = useRef(null);
 
   useEffect(() => {
     if (!supabase) { setAuthChecking(false); return; }
@@ -211,6 +212,10 @@ function App() {
     setPendingFiles(current => [...current, ...added]); setUploading(false);
   }
 
+  function stopGeneration() {
+    requestControllerRef.current?.abort();
+  }
+
   async function sendMessage(override) {
     const text = (override ?? message).trim();
     if ((!text && pendingFiles.length === 0) || loading || !session) return;
@@ -225,6 +230,10 @@ function App() {
     setPendingFiles([]);
     setError("");
     setLoading(true);
+    const requestController = new AbortController();
+    requestControllerRef.current = requestController;
+    let requestTimedOut = false;
+    const requestTimeout = window.setTimeout(() => { requestTimedOut = true; requestController.abort(); }, 70000);
 
     // Save history in parallel: a slow database write must not block the first AI reply.
     let activeConversationId = conversationId;
@@ -253,7 +262,7 @@ function App() {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
         body: JSON.stringify({ messages: next }),
-        signal: AbortSignal.timeout(70000)
+        signal: requestController.signal
       });
       const body = await response.text();
       let result;
@@ -286,11 +295,15 @@ function App() {
         window.speechSynthesis.speak(utterance);
       }
     } catch (err) {
-      setError(err.name === "TimeoutError"
-        ? "DivaLiskid AI is taking too long to respond. Please try again shortly."
-        : (err.message || "Unable to connect. Please try again."));
+      if (requestTimedOut) {
+        setError("DivaLiskid AI is taking too long to respond. Please try again shortly.");
+      } else if (err.name !== "AbortError") {
+        setError(err.message || "Unable to connect. Please try again.");
+      }
       await historyPromise;
     } finally {
+      window.clearTimeout(requestTimeout);
+      if (requestControllerRef.current === requestController) requestControllerRef.current = null;
       setLoading(false);
     }
   }
@@ -368,7 +381,7 @@ function App() {
               <button className="attach-button" type="button" title="Attach a file, photo or PDF" aria-label="Attach a file, photo or PDF" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}><span className="attach-symbol">＋</span><span className="attach-label">Attach</span></button>
               <textarea ref={messageInputRef} value={message} onChange={e => { setMessage(e.target.value); e.target.style.height = "24px"; e.target.style.height = Math.min(e.target.scrollHeight, 180) + "px"; }} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI..." rows={1} disabled={loading}/>
               <VoiceTools onSendToAI={text => sendMessage("Voice message transcript: " + text)} onLiveVoice={() => { setVoiceChatOpen(true); setVoiceChatActive(true); setVoiceStatus("Voice chat is ready. Tap the microphone to talk."); }} />
-              <button className="send-button" onClick={() => sendMessage()} disabled={loading || uploading || (!message.trim() && pendingFiles.length === 0)} aria-label="Send">{loading ? "…" : "↑"}</button>
+              <button className={loading ? "send-button stop-generation" : "send-button"} type="button" onClick={() => loading ? stopGeneration() : sendMessage()} disabled={!loading && (uploading || (!message.trim() && pendingFiles.length === 0))} aria-label={loading ? "Stop generating" : "Send message"} title={loading ? "Stop generating" : "Send message"}>{loading ? <span className="send-stop-icon" aria-hidden="true">■</span> : <span className="send-arrow-icon" aria-hidden="true">↑</span>}</button>
             </div>
             {uploading && <p className="composer-hint">Uploading attachments securely…</p>}{error && <p className="attachment-error">{error}</p>}
           </div>
