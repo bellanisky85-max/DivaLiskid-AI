@@ -606,14 +606,14 @@ export default {
         return Response.json({ error: "Method not allowed" }, { status: 405 });
       }
 
-      // Free-only AI route: never call the paid OpenAI API from this Worker.
-      const openRouterKey = env.OPENROUTER_API_KEY;
+      // The owner-selected model is resolved by the separate admin Worker.
+      // No provider is silently selected as a fallback.
       const geminiKey = env.GEMINI_API_KEY;
       const supabaseUrl = env.VITE_SUPABASE_URL;
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
 
-      if ((!env.AI && !openRouterKey && !geminiKey) || !supabaseUrl || !supabaseKey) {
-        return Response.json({ error: "Server configuration is incomplete. Connect the Diva Native Engine (Workers AI) or configure an available fallback provider." }, { status: 500 });
+      if (!supabaseUrl || !supabaseKey) {
+        return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
       }
 
       const auth = request.headers.get("Authorization") || "";
@@ -665,21 +665,29 @@ export default {
           latestUserMessage.content = latestUserMessage.content.replace(/^\/test-gemini\s*/i, "").trim() || "Reply with exactly: GEMINI BACKUP TEST OK";
         }
 
+        let selectedRuntimeModel = null;
+        if (!geminiTestRequested) {
+          const adminApi = "https://divaliskid-ai-admin.bellanisky85.workers.dev";
+          const selectionResponse = await fetch(adminApi + "/api/runtime/model", {
+            headers: { Authorization: "Bearer " + token },
+            signal: AbortSignal.timeout(12000)
+          });
+          if (!selectionResponse.ok) {
+            return Response.json({ error: "DivaLiskid could not verify the owner-selected AI model. Please try again; no other provider was selected automatically." }, { status: 503 });
+          }
+          const selectionData = await selectionResponse.json();
+          selectedRuntimeModel = selectionData.model || null;
+        }
+
         const latestUserText = [...safeMessages].reverse().find(message => message.role === "user")?.content || "";
         const taskText = latestUserText.toLowerCase();
         const coreTask = classifyDivaTask(taskText);
-
-        // DivaLiskid Core selects a task workflow; the Native Engine is the preferred inference path.
-        let selectedModel = "openrouter/free";
-        let routeLabel = "General";
-        if (coreTask === "coding") { selectedModel = "recursive/flint-v1.1:free"; routeLabel = "Coding specialist"; }
-        else if (coreTask === "research") { selectedModel = "z-ai/glm-5.3:free"; routeLabel = "Reasoning and research specialist"; }
 
         const systemMessage = {
           role: "system",
           content: `You are DivaLiskid AI: one unified, highly capable assistant.
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
-The user should never need to select an AI model. Do not claim to be ChatGPT or another provider. You are coordinated by DivaLiskid Core, the first-party orchestration and task-intelligence layer. Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} Core is not itself a trained language model; identify the actual inference engine honestly. The preferred inference path is Diva Native Engine, which runs the configured open-weight model through the Cloudflare Workers AI binding. The model weights are provided by their publisher and are not claimed as trained or owned by DivaLiskid. If Native Engine is unavailable, Core may use OpenRouter free models and then the configured Gemini free tier. An explicit /test-gemini command bypasses Native Engine and OpenRouter. Always identify the actual engine and model that returned the answer.
+You are coordinated by DivaLiskid Core, the first-party orchestration and task-intelligence layer. Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} Core is not itself a trained language model; identify the actual inference engine honestly. The owner controls the active inference model in the separate DivaLiskid admin application. Diva Native Engine is the default and mandatory first-party engine identity. Optional models may run only when the owner has explicitly selected and enabled them. Never silently switch to another provider or model. Always identify the actual engine and model that returned the answer.
 For coding, provide correct, runnable solutions and explain assumptions. For research, distinguish established facts from uncertainty and never pretend to have searched the live web unless a search tool was actually used. For complex reasoning, structure the answer and check it for consistency.
 Be accurate, useful, direct, and honest. Never claim to have performed actions you have not performed. Respect privacy, consent, and device permissions. Never request passwords, banking credentials or private device information.
 Your name is DivaLiskid AI.`
@@ -692,68 +700,70 @@ Your name is DivaLiskid AI.`
         let fallbackUsed = false;
         let providerFailure = null;
 
-        // Primary inference: Diva Native Engine backed by a Cloudflare Workers AI open-weight model.
-        // Cloudflare hosts inference; DivaLiskid owns the orchestration and product integration, not the upstream model weights.
-        if (env.AI && !geminiTestRequested) {
-          const nativeModel = divaNativeModelName(env.DIVA_NATIVE_MODEL);
-          try {
-            const nativeResult = await env.AI.run(nativeModel, { messages: messagesForAI, max_tokens: 4096 });
-            replyText = extractDivaNativeText(nativeResult);
-            if (replyText) {
-              engine = "DivaLiskid Model Engine · Cloudflare Workers AI";
-              model = nativeModel;
-            } else {
-              providerFailure = "Diva Native Engine returned an empty response; trying the configured fallback.";
+        // Run only the model explicitly selected by the owner. The first-party
+        // DivaLiskid Core remains the orchestration layer for every selection.
+        if (geminiTestRequested) {
+          // The explicit /test-gemini command is a diagnostic override requested in-chat.
+        } else if (!selectedRuntimeModel) {
+          if (env.AI) {
+            const nativeModel = divaNativeModelName(env.DIVA_NATIVE_MODEL);
+            try {
+              const nativeResult = await env.AI.run(nativeModel, { messages: messagesForAI, max_tokens: 4096 });
+              replyText = extractDivaNativeText(nativeResult);
+              if (replyText) {
+                engine = "DivaLiskid Model Engine · Cloudflare Workers AI";
+                model = nativeModel;
+              } else {
+                providerFailure = "Diva Native Engine returned an empty response.";
+              }
+            } catch (error) {
+              providerFailure = error?.name === "TimeoutError" ? "Diva Native Engine timed out." : "Diva Native Engine is temporarily unavailable.";
             }
-          } catch (error) {
-            providerFailure = error?.name === "TimeoutError" ? "Diva Native Engine timed out; trying the configured fallback." : "Diva Native Engine is temporarily unavailable; trying the configured fallback.";
+          } else {
+            providerFailure = "Diva Native Engine (Cloudflare Workers AI) is not available.";
           }
-        }
-
-        // Fallback 1: task-selected OpenRouter free model.
-        if (!replyText && openRouterKey && !geminiTestRequested) {
-          const requestHeaders = {
-            Authorization: "Bearer " + openRouterKey,
-            "Content-Type": "application/json",
-            "X-Title": "DivaLiskid AI"
-          };
+        } else if (selectedRuntimeModel.source === "cloudflare_workers_ai") {
+          if (!env.AI || !/^@cf\\/[a-z0-9._/-]+$/i.test(String(selectedRuntimeModel.model || ""))) {
+            providerFailure = "The owner-selected Cloudflare model is unavailable or has an invalid model ID.";
+          } else {
+            try {
+              const result = await env.AI.run(selectedRuntimeModel.model, { messages: messagesForAI, max_tokens: 4096 });
+              replyText = extractDivaNativeText(result);
+              if (replyText) {
+                engine = "DivaLiskid Core → " + selectedRuntimeModel.name + " · Cloudflare Workers AI";
+                model = selectedRuntimeModel.model;
+              } else {
+                providerFailure = "The owner-selected model returned an empty response.";
+              }
+            } catch (error) {
+              providerFailure = error?.name === "TimeoutError" ? "The owner-selected model timed out." : "The owner-selected model is temporarily unavailable.";
+            }
+          }
+        } else if (selectedRuntimeModel.source === "external") {
           try {
-            let aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            const proxyResponse = await fetch("https://divaliskid-ai-admin.bellanisky85.workers.dev/api/runtime/chat", {
               method: "POST",
-              headers: requestHeaders,
-              body: JSON.stringify({ model: selectedModel, messages: messagesForAI, max_tokens: 8192 }),
-              signal: AbortSignal.timeout(30000)
+              headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+              body: JSON.stringify({ messages: messagesForAI }),
+              signal: AbortSignal.timeout(45000)
             });
-            if (!aiResponse.ok && selectedModel !== "openrouter/free") {
-              aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-                method: "POST",
-                headers: requestHeaders,
-                body: JSON.stringify({ model: "openrouter/free", messages: messagesForAI, max_tokens: 8192 }),
-                signal: AbortSignal.timeout(30000)
-              });
-              fallbackUsed = true;
-            }
-            if (aiResponse.ok) {
-              const result = await aiResponse.json();
-              const messageContent = result.choices?.[0]?.message?.content;
-              replyText = Array.isArray(messageContent)
-                ? messageContent.map(part => typeof part === "string" ? part : (part.text || "")).join("\n")
-                : (messageContent || "");
-              engine = "DivaLiskid Core → OpenRouter Free Router · " + routeLabel;
-              fallbackUsed = Boolean(env.AI);
-              model = result.model || selectedModel;
+            const proxyData = await proxyResponse.json().catch(() => ({}));
+            if (proxyResponse.ok && typeof proxyData.reply === "string" && proxyData.reply.trim()) {
+              replyText = proxyData.reply.trim();
+              engine = proxyData.engine || ("DivaLiskid Core → " + selectedRuntimeModel.provider + " · Owner selected");
+              model = proxyData.model || selectedRuntimeModel.model;
             } else {
-              providerFailure = "OpenRouter returned HTTP " + aiResponse.status;
+              providerFailure = proxyData.error || "The owner-selected external model could not complete the request.";
             }
           } catch (error) {
-            providerFailure = error?.name === "TimeoutError"
-              ? "OpenRouter timed out; trying the Gemini free-tier fallback."
-              : "OpenRouter request failed; trying the Gemini free-tier fallback.";
+            providerFailure = error?.name === "TimeoutError" ? "The owner-selected provider timed out." : "The owner-selected provider is temporarily unavailable.";
           }
+        } else {
+          providerFailure = "The owner-selected model uses an unsupported runtime type.";
         }
 
-        // Fallback 2: Gemini free tier, unless the user explicitly requested the Gemini test.
-        if (!replyText && geminiKey) {
+        // Gemini is available only through the explicit /test-gemini diagnostic command.
+        if (!replyText && geminiTestRequested && geminiKey) {
           try {
             const geminiContents = safeMessages.map(message => ({
               role: message.role === "assistant" ? "model" : "user",
@@ -774,24 +784,21 @@ Your name is DivaLiskid AI.`
             );
             if (geminiResponse.ok) {
               const result = await geminiResponse.json();
-              replyText = (result.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\n").trim();
-              engine = "DivaLiskid Core → Google Gemini API · Free tier";
+              replyText = (result.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\\n").trim();
+              engine = "DivaLiskid Core → Google Gemini API · Explicit diagnostic";
               model = "gemini-3.5-flash-lite";
-              fallbackUsed = Boolean(env.AI || openRouterKey);
             } else {
               providerFailure = "Gemini returned HTTP " + geminiResponse.status;
             }
           } catch (error) {
-            providerFailure = error?.name === "TimeoutError"
-              ? "Gemini also timed out. Please try again in a moment."
-              : "Gemini fallback request failed.";
+            providerFailure = error?.name === "TimeoutError" ? "Gemini diagnostic timed out." : "Gemini diagnostic request failed.";
           }
         }
 
         if (!replyText) {
           return Response.json({
-            error: "DivaLiskid AI could not reach an available free AI provider. Check the provider's free-tier quota and try again.",
-            providerStatus: providerFailure || "No free provider key is configured."
+            error: "DivaLiskid AI could not complete the request using the owner-selected model. No automatic provider switch was made.",
+            providerStatus: providerFailure || "No owner-selected model is available."
           }, { status: 502 });
         }
 
