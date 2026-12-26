@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./feature-suite.css";
 import { supabase } from "./supabase.js";
+import SelfImprovementWorkspace from "./SelfImprovementWorkspace.jsx";
 
 const groups = [
   { title: "AI workspace", icon: "✳", items: [
@@ -9,7 +10,7 @@ const groups = [
     ["Power Research","Plan investigations, collect sources and organize findings into reports."],
     ["Coding","Write, explain, debug and organize code projects."],
     ["Coding & App Builder","Plan apps, websites and code projects with file and task workspaces."],
-    ["Diva Self-Improvement","Review DivaLiskid features, prepare code patches, test plans and approval-ready upgrades."]
+    ["Diva Self-Improvement","Inspect the real repository and prepare evidence-based, approval-controlled upgrades."],
     ["Project Studio","Keep project briefs, milestones, decisions and working notes together."],
     ["Translation","Prepare text for translation and choose source and target languages."]
   ]},
@@ -373,12 +374,12 @@ export default function FeatureSuite({ feature, onOpenChat }) {
       {active !== "Feature Center" && <button className="suite-back" onClick={() => setActive("Feature Center")}>← All features</button>}
     </div>
 
-    {["Coding", "Coding & App Builder"].includes(active) ? <CodeWorkspace onOpenChat={onOpenChat}/> : active === "Feature Center" ? <>
+    {active === "Diva Self-Improvement" ? <SelfImprovementWorkspace/> : ["Coding", "Coding & App Builder"].includes(active) ? <CodeWorkspace onOpenChat={onOpenChat}/> : active === "Feature Center" ? <>
       <div className="suite-banner"><span>✳</span><div><strong>One workspace. Many capabilities.</strong><p>Feature screens and project controls are being prepared first. Real AI generation, cloud sync and device integrations will be connected in the engine stage.</p></div></div>
       {groups.map(group => <div className="suite-group" key={group.title}><h2><span>{group.icon}</span>{group.title}</h2><div className="suite-grid">{group.items.map(([name, description]) => <button className="suite-card" key={name} onClick={() => { setActive(name); setTitle(""); setDetails(""); setNotice(""); }}><span className="suite-card-icon">{group.icon}</span><strong>{name}</strong><p>{description}</p><span className="suite-open">Open workspace →</span></button>)}</div></div>)}
       <div className="suite-saved"><div><h2>Saved workspace drafts</h2><p>Drafts are saved on this device and sync to your account when the database is enabled.</p></div>{saved.length === 0 ? <span className="suite-empty">No drafts saved yet.</span> : saved.slice(0,5).map(item => <div className="suite-draft" key={item.id}><div><strong>{item.title}</strong><small>{item.feature} · {new Date(item.createdAt).toLocaleDateString()}</small></div><button onClick={() => removeDraft(item.id)}>Delete</button></div>)}</div>
     </> : <div className="suite-workspace">
-      <div className="suite-workspace-top"><div><span className="suite-workspace-icon">✧</span><div><strong>{active}</strong><small>Feature workspace · setup stage</small></div></div><span className="suite-status">Workspace ready · Engine not connected</span></div>
+      <div className="suite-workspace-top"><div><span className="suite-workspace-icon">✧</span><div><strong>{active}</strong><small>Feature workspace · setup stage</small></div></div><span className="suite-status">{active === "Diva Self-Improvement" ? "Repository inspection · Read-only" : "Workspace ready · Engine not connected"}</span></div>
       {active === "Translation" && <div className="suite-language-row"><label>From<select value={language} onChange={e=>setLanguage(e.target.value)}>{["English","French","Spanish","Arabic","Hausa","Yoruba","Igbo","Portuguese","Chinese","Auto-detect"].map(x=><option key={x}>{x}</option>)}</select></label><label>To<select value={targetLanguage} onChange={e=>setTargetLanguage(e.target.value)}>{["English","French","Spanish","Arabic","Hausa","Yoruba","Igbo","Portuguese","Chinese"].map(x=><option key={x}>{x}</option>)}</select></label></div>}
       <label className="suite-label">{prompts[0]}<input value={title} onChange={e=>setTitle(e.target.value)} placeholder={prompts[0]}/></label>
       <label className="suite-label">{prompts[1]}<textarea rows={7} value={details} onChange={e=>setDetails(e.target.value)} placeholder={prompts[1]}/></label>

@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "tests/**"
+      - "tests/**"
       - "public/**"
       - "package.json"
       - "index.html"
@@ -15,6 +17,7 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "tests/**"
       - "package.json"
       - "index.html"
       - "worker.js"
@@ -34,6 +37,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Run automated tests
+        run: npm test
       - name: Build web app
         env:
           VITE_SUPABASE_URL: https://ftyqrdsspyxjcxnncywx.supabase.co

@@ -1,0 +1,45 @@
+# Diva Self-Improvement: repository inspection setup
+
+The first in-app self-improvement milestone is read-only repository inspection. It reads a fixed allowlist of source/configuration files and asks a configured free AI provider for an evidence-based review. It does not write to GitHub, create branches, merge pull requests, or deploy.
+
+## Optional Cloudflare runtime secret
+
+The current DivaLiskid-AI repository is public, so read-only inspection can work without a GitHub token. GitHub may apply unauthenticated API rate limits. If the repository becomes private or you need higher API limits, create a fine-grained personal access token restricted to this repository:
+
+- Repository access: Only select repositories → `DivaLiskid-AI`
+- Repository permissions:
+  - Contents: Read-only
+  - Metadata: Read-only (GitHub requires this)
+- Do not grant Contents: write, Actions: write, Administration, or other permissions for this inspection-only milestone.
+
+If you create a token, in Cloudflare Workers & Pages open the `divaliskid-ai` Worker → Settings → Variables and Secrets → Runtime variables and secrets. Add:
+
+- Name: `GITHUB_TOKEN`
+- Type: Secret
+- Value: the fine-grained token
+
+Optional runtime variables:
+- `GITHUB_REPOSITORY`: defaults to `bellanisky85-max/DivaLiskid-AI`
+- `GITHUB_BRANCH`: defaults to `main`
+
+Never put the token in Vite build variables, browser code, GitHub commits, chat messages, or screenshots. The token is optional for the currently public repository.
+
+## Administrator access
+
+The endpoint verifies the signed-in Supabase user and requires `app_metadata.role = admin`. This is intentionally restricted because the endpoint reads private source code.
+
+If the intended owner account has not been granted the admin role, an authorized Supabase project administrator can apply the existing admin-role SQL procedure. Do not grant admin status to arbitrary users.
+
+## Verification
+
+1. Sign in to DivaLiskid AI with the authorized administrator account.
+2. Open Feature Center → Diva Self-Improvement.
+3. Select **Inspect DivaLiskid AI repository**.
+4. Confirm the report lists the inspected paths and base revision.
+5. Confirm the response says no repository files were changed.
+
+The automated Node test suite runs with `npm test`. Both web build and Cloudflare deployment workflows run the tests before building/deploying.
+
+## Current limitation
+
+This milestone does not yet generate or apply code patches. The next milestone should generate a diff on an isolated branch, run tests, display the exact diff and risk summary, and create a draft pull request only after a separate explicit approval. Production deployment must remain a separate approval.
