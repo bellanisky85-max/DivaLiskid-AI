@@ -380,7 +380,9 @@ function App() {
           <small className="voice-chat-footnote">Microphone access is controlled by your device. Voice recognition and spoken replies depend on browser support.</small>
         </div>
       </section>
-    </div>}\n\n    {voiceOpen && <div className="voice-overlay" role="dialog" aria-modal="true" aria-label="DivaLiskid voice center">
+    </div>}
+
+    {voiceOpen && <div className="voice-overlay" role="dialog" aria-modal="true" aria-label="DivaLiskid voice center">
       <button className="voice-close" onClick={() => { try { recognitionRef.current?.stop(); } catch {} setListening(false); setVoiceOpen(false); window.speechSynthesis?.cancel(); }}>×</button>
       <div className="voice-center"><div className="eyebrow">DIVALISKID AI · VOICE CENTER</div><h2>How can I help?</h2><p>{voiceStatus}</p>
         <button className={listening ? "voice-orb listening" : "voice-orb"} onClick={listening ? () => { recognitionRef.current?.stop(); setListening(false); } : startVoice} aria-label={listening ? "Stop listening" : "Start voice input"}><span>◉</span></button>
