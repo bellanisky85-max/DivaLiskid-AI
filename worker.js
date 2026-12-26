@@ -98,14 +98,27 @@ export default {
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
 
       if ((!openRouterKey && !geminiKey) || !supabaseUrl || !supabaseKey) {
-        return Response.json({ error: "Server configuration is incomplete. Add at least one free AI provider key." }, { statu        // DivaLiskid Core understands the task first, then selects a suitable free route.
-        const coreTask = classifyDivaTask(taskText);
-        let selectedModel = "openrouter/free";
-        let routeLabel = "General";
-        if (coreTask === "coding") { selectedModel = "recursive/flint-v1.1:free"; routeLabel = "Coding specialist"; }
-        else if (coreTask === "research") { selectedModel = "z-ai/glm-5.3:free"; routeLabel = "Reasoning and research specialist"; }
+        return Response.json({ error: "Server configuration is incomplete. Add at least one free AI provider key." }, { status: 500 });
+      }
 
- if (!Array.isArray(messages) || messages.length === 0) {
+      const auth = request.headers.get("Authorization") || "";
+      const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+      if (!token) return Response.json({ error: "Please sign in first." }, { status: 401 });
+
+      try {
+        const userCheck = await fetch(`${supabaseUrl}/auth/v1/user`, {
+          headers: { apikey: supabaseKey, Authorization: `Bearer ${token}` }
+        });
+        if (!userCheck.ok) return Response.json({ error: "Please sign in again." }, { status: 401 });
+
+        const rawBody = await request.text();
+        if (rawBody.length > 1_000_000) {
+          return Response.json({ error: "This conversation request is too large. Start a new chat or shorten very long messages." }, { status: 413 });
+        }
+
+        const body = JSON.parse(rawBody);
+        const messages = body.messages;
+        if (!Array.isArray(messages) || messages.length === 0) {
           return Response.json({ error: "Please send a message." }, { status: 400 });
         }
 
@@ -139,18 +152,13 @@ export default {
 
         const latestUserText = [...safeMessages].reverse().find(message => message.role === "user")?.content || "";
         const taskText = latestUserText.toLowerCase();
+        const coreTask = classifyDivaTask(taskText);
 
-        // Task-aware routing uses only explicitly free OpenRouter model variants.
-        // General chat remains on OpenRouter's free router, which chooses a compatible free model.
+        // DivaLiskid Core selects only explicitly free OpenRouter model variants.
         let selectedModel = "openrouter/free";
         let routeLabel = "General";
-        if (/\b(code|coding|program|programming|debug|bug|stack trace|javascript|typescript|python|react|html|css|sql|api|github|build an app|software|function|compile|terminal)\b/.test(taskText)) {
-          selectedModel = "recursive/flint-v1.1:free";
-          routeLabel = "Coding specialist";
-        } else if (/\b(research|analy[sz]e|reasoning|think deeply|compare evidence|technical analysis|architecture|数学|proof|derive|complex problem|strategy)\b/.test(taskText)) {
-          selectedModel = "z-ai/glm-5.3:free";
-          routeLabel = "Reasoning and research specialist";
-        }
+        if (coreTask === "coding") { selectedModel = "recursive/flint-v1.1:free"; routeLabel = "Coding specialist"; }
+        else if (coreTask === "research") { selectedModel = "z-ai/glm-5.3:free"; routeLabel = "Reasoning and research specialist"; }
 
         const systemMessage = {
           role: "system",
