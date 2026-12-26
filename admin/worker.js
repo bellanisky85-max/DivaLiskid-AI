@@ -99,8 +99,32 @@ function validateModel(input, requireKey = true) {
 async function handleAiModels(request, env, user) {
   const url = new URL(request.url);
   const idMatch = url.pathname.match(/^\/api\/admin\/ai-models\/([0-9a-f-]{36})$/i);
+  if (request.method === "GET" && url.pathname.endsWith("/catalog")) {
+    const response = await dbRequest(env, "diva_ai_models?select=model&source=eq.cloudflare_workers_ai");
+    if (!response.ok) return json({ error: "Could not check installed models." }, 502);
+    const installed = new Set((await response.json()).map(item => item.model));
+    return json({ models: builtInCatalog.map(item => ({ ...item, installed: installed.has(item.model) })) });
+  }
+  if (request.method === "POST" && url.pathname.endsWith("/install")) {
+    let input;
+    try { input = await request.json(); } catch { return json({ error: "Invalid install request." }, 400); }
+    const item = builtInCatalog.find(model => model.id === input?.catalogId);
+    if (!item) return json({ error: "That model is not in the approved built-in catalogue." }, 404);
+    const existing = await dbRequest(env, "diva_ai_models?select=id,name,provider,model,base_url,enabled,tasks,priority,source&model=eq." + encodeURIComponent(item.model) + "&limit=1");
+    if (!existing.ok) return json({ error: "Could not check the model library." }, 502);
+    const [found] = await existing.json();
+    if (found) return json({ model: found, alreadyInstalled: true });
+    const response = await dbRequest(env, "diva_ai_models", {
+      method: "POST", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ name: item.name, provider: item.provider, model: item.model, base_url: null, api_key_ciphertext: null, source: "cloudflare_workers_ai", enabled: true, tasks: item.tasks, priority: 100 })
+    });
+    if (!response.ok) return json({ error: "Could not add this model. Apply the model-store database migration and retry." }, 502);
+    const [created] = await response.json();
+    await writeAudit(env, user.id, "ai_model.installed", created.id, { name: item.name, model: item.model, source: "cloudflare_workers_ai" });
+    return json({ model: created, installed: true }, 201);
+  }
   if (request.method === "GET" && !idMatch) {
-    const response = await dbRequest(env, "diva_ai_models?select=id,name,provider,model,base_url,enabled,tasks,priority,created_at,updated_at&order=priority.asc,created_at.asc");
+    const response = await dbRequest(env, "diva_ai_models?select=id,name,provider,model,base_url,enabled,tasks,priority,source,created_at,updated_at&order=priority.asc,created_at.asc");
     if (!response.ok) return json({ error: "Could not load the owner-managed model registry." }, 502);
     return json({ models: await response.json() });
   }
