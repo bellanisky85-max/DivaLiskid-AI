@@ -710,6 +710,7 @@ Your name is DivaLiskid AI.`
 
         const messagesForAI = [systemMessage, ...safeMessages];
         let replyText = "";
+        let nativeStream = null;
         let engine = "";
         let model = "";
         let fallbackUsed = false;
@@ -723,13 +724,14 @@ Your name is DivaLiskid AI.`
           if (env.AI) {
             const nativeModel = divaNativeModelName(env.DIVA_NATIVE_MODEL);
             try {
-              const nativeResult = await env.AI.run(nativeModel, { messages: messagesForAI, max_tokens: 4096 });
-              replyText = extractDivaNativeText(nativeResult);
-              if (replyText) {
-                engine = "DivaLiskid Model Engine · Cloudflare Workers AI";
-                model = nativeModel;
+              const nativeResult = await env.AI.run(nativeModel, { messages: messagesForAI, max_completion_tokens: 4096, stream: true });
+              engine = "DivaLiskid Model Engine · Cloudflare Workers AI";
+              model = nativeModel;
+              if (nativeResult && typeof nativeResult.getReader === "function") {
+                nativeStream = nativeResult;
               } else {
-                providerFailure = "DivaLiskid Native Engine returned an empty response.";
+                replyText = extractDivaNativeText(nativeResult);
+                if (!replyText) providerFailure = "DivaLiskid Native Engine returned an empty response.";
               }
             } catch (error) {
               providerFailure = error?.name === "TimeoutError" ? "DivaLiskid Native Engine timed out." : "DivaLiskid Native Engine is temporarily unavailable.";
@@ -742,13 +744,14 @@ Your name is DivaLiskid AI.`
             providerFailure = "The owner-selected Cloudflare model is unavailable or has an invalid model ID.";
           } else {
             try {
-              const result = await env.AI.run(selectedRuntimeModel.model, { messages: messagesForAI, max_tokens: 4096 });
-              replyText = extractDivaNativeText(result);
-              if (replyText) {
-                engine = "DivaLiskid Core → " + selectedRuntimeModel.name + " · Cloudflare Workers AI";
-                model = selectedRuntimeModel.model;
+              const result = await env.AI.run(selectedRuntimeModel.model, { messages: messagesForAI, max_completion_tokens: 4096, stream: true });
+              engine = "DivaLiskid Core → " + selectedRuntimeModel.name + " · Cloudflare Workers AI";
+              model = selectedRuntimeModel.model;
+              if (result && typeof result.getReader === "function") {
+                nativeStream = result;
               } else {
-                providerFailure = "The owner-selected model returned an empty response.";
+                replyText = extractDivaNativeText(result);
+                if (!replyText) providerFailure = "The owner-selected model returned an empty response.";
               }
             } catch (error) {
               providerFailure = error?.name === "TimeoutError" ? "The owner-selected model timed out." : "The owner-selected model is temporarily unavailable.";
@@ -860,28 +863,70 @@ Your name is DivaLiskid AI.`
           }
         }
 
-        if (!replyText) {
+        if (!replyText && !nativeStream) {
           return Response.json({
             error: "DivaLiskid AI could not complete the request using the owner-selected model. No automatic provider switch was made.",
             providerStatus: providerFailure || "No owner-selected model is available."
           }, { status: 502 });
         }
 
-        return Response.json({
-          reply: replyText,
+        const streamHeaders = {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          "X-Accel-Buffering": "no"
+        };
+        const encoder = new TextEncoder();
+        const metadataEvent = "data: " + JSON.stringify({
           engine,
           model,
-          tier: engine.includes("Cloudflare Workers AI") ? "Cloudflare Workers AI free allocation (usage-limited)" : engine.includes("Explicit diagnostic") ? "explicit diagnostic" : "owner-selected model",
-          fallbackUsed,
-          core: {
-            name: "DivaLiskid Core",
-            version: "1.1",
-            inferenceEngine: engine.includes("DivaLiskid Model Engine") ? "DivaLiskid Model Engine" : engine,
-            nativeModel: engine.includes("DivaLiskid Model Engine") ? model : null,
-            task: coreTask,
-            capabilities: ["task understanding", "workflow guidance", "coding assistance", "research structuring", "creative prompting", "document assistance", "learning support", "free-provider routing"]
+          choices: [{ delta: { content: "" } }]
+        }) + "\\n\\n";
+
+        if (nativeStream) {
+          let nativeReader;
+          const output = new ReadableStream({
+            start(controller) {
+              controller.enqueue(encoder.encode(metadataEvent));
+              nativeReader = nativeStream.getReader();
+              const pump = async () => {
+                try {
+                  while (true) {
+                    const chunk = await nativeReader.read();
+                    if (chunk.done) break;
+                    if (chunk.value) controller.enqueue(chunk.value);
+                  }
+                  controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+                } catch {
+                  controller.enqueue(encoder.encode("data: " + JSON.stringify({ error: { message: "The selected Cloudflare AI stream ended unexpectedly." } }) + "\\n\\n"));
+                } finally {
+                  controller.close();
+                }
+              };
+              pump();
+            },
+            cancel(reason) {
+              return nativeReader?.cancel(reason);
+            }
+          });
+          return new Response(output, { headers: streamHeaders });
+        }
+
+        // Optional owner-selected providers that return complete responses are
+        // adapted to the same SSE format; they remain owner-controlled.
+        const completeEvent = "data: " + JSON.stringify({
+          engine,
+          model,
+          choices: [{ delta: { content: replyText } }]
+        }) + "\\n\\n";
+        const completedStream = new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode(metadataEvent));
+            controller.enqueue(encoder.encode(completeEvent));
+            controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+            controller.close();
           }
         });
+        return new Response(completedStream, { headers: streamHeaders });
       } catch {
         return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
       }
