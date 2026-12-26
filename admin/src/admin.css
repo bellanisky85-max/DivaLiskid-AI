@@ -16,3 +16,5 @@
 .model-row{grid-template-columns:28px minmax(0,1fr) auto!important}
 .store-model .added-button{background:#292b30!important;color:#e2e4e8!important}
 @media(max-width:520px){.model-row{grid-template-columns:24px minmax(0,1fr)!important}.model-actions{grid-column:2;justify-content:flex-start}.model-list-tools{width:100%}.engine-facts{grid-template-columns:1fr}.engine-facts span{margin-top:5px}}
+
+.featured-engine-option{border-color:#aeb3bc!important;background:linear-gradient(145deg,#202226,#121316)!important}.main-engine-choice{display:flex;align-items:center;gap:8px;color:#f1f2f4;font-size:12px}.main-engine-choice input{accent-color:#e2e5eb;width:17px;height:17px}.active-engine-tag{font-size:10px;color:#dce0e6;border:1px solid #777d87;border-radius:20px;padding:5px 9px}.featured-engine-option .store-model-footer{justify-content:space-between;flex-wrap:wrap}
