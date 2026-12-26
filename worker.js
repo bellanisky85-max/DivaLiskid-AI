@@ -668,12 +668,19 @@ export default {
         let selectedRuntimeModel = null;
         if (!geminiTestRequested) {
           const adminApi = "https://divaliskid-ai-admin.bellanisky85.workers.dev";
-          const selectionResponse = await fetch(adminApi + "/api/runtime/model", {
-            headers: { Authorization: "Bearer " + token },
-            signal: AbortSignal.timeout(12000)
-          });
+          let selectionResponse;
+          try {
+            selectionResponse = await fetch(adminApi + "/api/runtime/model", {
+              headers: { Authorization: "Bearer " + token },
+              signal: AbortSignal.timeout(12000)
+            });
+          } catch {
+            return Response.json({ error: "DivaLiskid could not reach the owner model service. Diagnostic: ADMIN_RUNTIME_UNREACHABLE. No other provider was selected automatically." }, { status: 503 });
+          }
           if (!selectionResponse.ok) {
-            return Response.json({ error: "DivaLiskid could not verify the owner-selected AI model. Please try again; no other provider was selected automatically." }, { status: 503 });
+            return Response.json({
+              error: "DivaLiskid could not verify the owner-selected AI model. Diagnostic: ADMIN_RUNTIME_HTTP_" + selectionResponse.status + ". No other provider was selected automatically."
+            }, { status: 503 });
           }
           const selectionData = await selectionResponse.json();
           selectedRuntimeModel = selectionData.model || null;
