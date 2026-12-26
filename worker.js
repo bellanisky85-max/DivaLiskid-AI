@@ -109,36 +109,67 @@ export default {
 
         if (!safeMessages.length) return Response.json({ error: "Please send a message." }, { status: 400 });
 
+        const latestUserText = [...safeMessages].reverse().find(message => message.role === "user")?.content || "";
+        const taskText = latestUserText.toLowerCase();
+
+        // Task-aware routing uses only explicitly free OpenRouter model variants.
+        // General chat remains on OpenRouter's free router, which chooses a compatible free model.
+        let selectedModel = "openrouter/free";
+        let routeLabel = "General";
+        if (/\\b(code|coding|program|programming|debug|bug|stack trace|javascript|typescript|python|react|html|css|sql|api|github|build an app|software|function|compile|terminal)\\b/.test(taskText)) {
+          selectedModel = "recursive/flint-v1.1:free";
+          routeLabel = "Coding specialist";
+        } else if (/\\b(research|analy[sz]e|reasoning|think deeply|compare evidence|technical analysis|architecture|数学|proof|derive|complex problem|strategy)\\b/.test(taskText)) {
+          selectedModel = "z-ai/glm-5.3:free";
+          routeLabel = "Reasoning and research specialist";
+        }
+
         const systemMessage = {
           role: "system",
           content: `You are DivaLiskid AI: one unified, highly capable assistant.
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
-The user should never need to select an AI model. Do not claim to be ChatGPT or another provider. The current chat route is OpenRouter Free Router, which selects an available free third-party model and that underlying model may vary between requests. If asked what powers a reply, explain this clearly. Never claim DivaLiskid AI owns, trained, or fine-tuned the underlying model. Do not invent an exact model name unless it is explicitly supplied in the conversation.
+The user should never need to select an AI model. Do not claim to be ChatGPT or another provider. This request is routed through OpenRouter using free model variants only. The underlying third-party model may vary by task and availability. If asked what powers a reply, explain the actual engine and model shown by the app. Never claim DivaLiskid AI owns, trained, or fine-tuned the underlying model.
+For coding, provide correct, runnable solutions and explain assumptions. For research, distinguish established facts from uncertainty and never pretend to have searched the live web unless a search tool was actually used. For complex reasoning, structure the answer and check it for consistency.
 Be accurate, useful, direct, and honest. Never claim to have performed actions you have not performed. Respect privacy, consent, and device permissions. Never request passwords, banking credentials or private device information.
 Your name is DivaLiskid AI.`
         };
 
         const messagesForAI = [systemMessage, ...safeMessages];
-        // All chat requests use OpenRouter's free-model router.
-        const aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        const requestHeaders = {
+          Authorization: `Bearer ${openRouterKey}`,
+          "Content-Type": "application/json",
+          "X-Title": "DivaLiskid AI"
+        };
+        let aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
-          headers: {
-            Authorization: `Bearer ${openRouterKey}`,
-            "Content-Type": "application/json",
-            "X-Title": "DivaLiskid AI"
-          },
+          headers: requestHeaders,
           body: JSON.stringify({
-            model: "openrouter/free",
+            model: selectedModel,
             messages: messagesForAI,
             max_tokens: 16384
           })
         });
-        const selectedEngine = "OpenRouter Free Router";
-        const selectedModel = "openrouter/free";
+
+        // If a specialist free endpoint is temporarily unavailable, retry through
+        // OpenRouter's free-only router. This fallback cannot select a paid model.
+        let fallbackUsed = false;
+        if (!aiResponse.ok && selectedModel !== "openrouter/free") {
+          aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: requestHeaders,
+            body: JSON.stringify({
+              model: "openrouter/free",
+              messages: messagesForAI,
+              max_tokens: 16384
+            })
+          });
+          fallbackUsed = true;
+        }
+        const selectedEngine = `OpenRouter Free Router · ${routeLabel}`;
 
         if (!aiResponse || !aiResponse.ok) {
           return Response.json({
-            error: "DivaLiskid AI could not reach an available AI provider. Please try again later."
+            error: "DivaLiskid AI could not reach an available free AI provider. Please try again later."
           }, { status: 502 });
         }
 
@@ -152,7 +183,7 @@ Your name is DivaLiskid AI.`
           engine: selectedEngine,
           model: result.model || selectedModel,
           tier: "free",
-          fallbackUsed: false
+          fallbackUsed
         });
       } catch {
         return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
