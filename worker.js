@@ -1,4 +1,4 @@
-// DivaLiskid Core: first-party task understanding and workflow selection.
+// DivaLiskid Core: first-party task understanding and workflow selection. Internal admin calls use a Cloudflare service binding.
 export function classifyDivaTask(text) {
   const t = String(text || "").toLowerCase();
   const rules = [
