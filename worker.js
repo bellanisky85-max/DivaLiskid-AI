@@ -667,13 +667,14 @@ export default {
 
         let selectedRuntimeModel = null;
         if (!geminiTestRequested) {
-          const adminApi = "https://divaliskid-ai-admin.bellanisky85.workers.dev";
           let selectionResponse;
           try {
-            selectionResponse = await fetch(adminApi + "/api/runtime/model", {
-              headers: { Authorization: "Bearer " + token },
-              signal: AbortSignal.timeout(12000)
+            if (!env.ADMIN_RUNTIME) throw new Error("ADMIN_RUNTIME service binding is not configured.");
+            const runtimeRequest = new Request("https://divaliskid-ai-admin.internal/api/runtime/model", {
+              method: "GET",
+              headers: { Authorization: "Bearer " + token }
             });
+            selectionResponse = await env.ADMIN_RUNTIME.fetch(runtimeRequest);
           } catch {
             return Response.json({ error: "DivaLiskid could not reach the owner model service. Diagnostic: ADMIN_RUNTIME_UNREACHABLE. No other provider was selected automatically." }, { status: 503 });
           }
