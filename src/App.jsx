@@ -275,6 +275,8 @@ function App() {
 
       // Add an empty assistant message immediately, then fill it as tokens arrive.
       let reply = "";
+      let streamEngine = "";
+      let streamModel = "";
       setMessages([...next, { role: "assistant", content: "", engine: "DivaLiskid AI · live response", model: "" }]);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -289,13 +291,15 @@ function App() {
         let packet;
         try { packet = JSON.parse(payload); } catch { return; }
         if (packet.error) throw new Error(packet.error.message || "The AI stream returned an error.");
-        const delta = packet.choices?.[0]?.delta?.content;
+        if (typeof packet.engine === "string" && packet.engine) streamEngine = packet.engine;
+        if (typeof packet.model === "string") streamModel = packet.model;
+        const delta = packet.choices?.[0]?.delta?.content ?? packet.response;
         const piece = Array.isArray(delta)
           ? delta.map(part => typeof part === "string" ? part : part?.text || "").join("")
           : typeof delta === "string" ? delta : "";
         if (piece) {
           reply += piece;
-          setMessages([...next, { role: "assistant", content: reply, engine: "DivaLiskid AI · live response", model: "" }]);
+          setMessages([...next, { role: "assistant", content: reply, engine: streamEngine || "DivaLiskid AI · live response", model: streamModel }]);
           if (voiceChatOpen) setVoiceCaption(reply);
         }
       }
@@ -310,6 +314,7 @@ function App() {
       }
       if (buffer) processSseLine(buffer);
       if (!reply.trim()) throw new Error("The AI provider returned an empty answer. Please try again.");
+      setMessages([...next, { role: "assistant", content: reply, engine: streamEngine || "DivaLiskid AI · live response", model: streamModel }]);
 
       // Persist the completed answer after it has already appeared in the chat.
       activeConversationId = await historyPromise;
