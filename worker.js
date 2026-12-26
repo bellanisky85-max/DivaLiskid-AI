@@ -59,13 +59,12 @@ export default {
         return Response.json({ error: "Method not allowed" }, { status: 405 });
       }
 
+      // Free-only AI route: never call the paid OpenAI API from this Worker.
       const openRouterKey = env.OPENROUTER_API_KEY;
-      const openAIKey = env.OPENAI_API_KEY;
-      const openAIModel = env.OPENAI_MODEL;
       const supabaseUrl = env.VITE_SUPABASE_URL;
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
 
-      if ((!openRouterKey && !(openAIKey && openAIModel)) || !supabaseUrl || !supabaseKey) {
+      if (!openRouterKey || !supabaseUrl || !supabaseKey) {
         return Response.json({ error: "Server configuration is incomplete." }, { status: 500 });
       }
 
@@ -120,69 +119,22 @@ Your name is DivaLiskid AI.`
         };
 
         const messagesForAI = [systemMessage, ...safeMessages];
-        let aiResponse;
-        let selectedEngine = "DivaLiskid free AI router";
-        let selectedModel = "openrouter/free";
-        let openAIDiagnostic = "";
-        if (!openAIKey) openAIDiagnostic = "Cloudflare Worker cannot see OPENAI_API_KEY. Add it as a runtime Secret for this Worker and production environment.";
-        else if (!openAIModel) openAIDiagnostic = "Cloudflare Worker cannot see OPENAI_MODEL. Add it as a runtime Text variable for this Worker and production environment.";
-
-        // Try OpenAI first and retain a safe, user-readable reason if it fails.
-        if (openAIKey && openAIModel) {
-          aiResponse = await fetch("https://api.openai.com/v1/responses", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${openAIKey}`,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              model: openAIModel,
-              input: messagesForAI.map((message) => ({
-                role: message.role === "system" ? "developer" : message.role,
-                content: [{ type: "input_text", text: message.content }]
-              })),
-              max_output_tokens: 16384
-            })
-          });
-          if (aiResponse.ok) {
-            selectedEngine = "OpenAI API";
-            selectedModel = openAIModel;
-          } else {
-            let errorInfo = {};
-            try {
-              const errorBody = await aiResponse.clone().json();
-              errorInfo = errorBody?.error || {};
-            } catch {}
-            const code = String(errorInfo.code || errorInfo.type || "").toLowerCase();
-            const status = aiResponse.status;
-            if (status === 401) openAIDiagnostic = "OpenAI rejected the API key (401). Check that the secret is current and copied correctly.";
-            else if (status === 403) openAIDiagnostic = "OpenAI denied this request (403). Check project permissions and model access.";
-            else if (status === 404) openAIDiagnostic = "OpenAI could not find the configured model (404). Check OPENAI_MODEL.";
-            else if (status === 429 && (code.includes("insufficient_quota") || code.includes("billing"))) openAIDiagnostic = "OpenAI API quota or billing limit reached (429). Check API billing and usage limits.";
-            else if (status === 429) openAIDiagnostic = "OpenAI rate limit reached (429). Wait briefly and try again.";
-            else if (status === 400) openAIDiagnostic = "OpenAI rejected the request (400). The model or request settings may be unsupported.";
-            else if (status >= 500) openAIDiagnostic = "OpenAI is temporarily unavailable (" + status + ").";
-            else openAIDiagnostic = "OpenAI request failed (HTTP " + status + ").";
-          }
-        }
-
-        if ((!aiResponse || !aiResponse.ok) && openRouterKey) {
-          aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${openRouterKey}`,
-              "Content-Type": "application/json",
-              "X-Title": "DivaLiskid AI"
-            },
-            body: JSON.stringify({
-              model: "openrouter/free",
-              messages: messagesForAI,
-              max_tokens: 16384
-            })
-          });
-          selectedEngine = "DivaLiskid free AI router";
-          selectedModel = "openrouter/free";
-        }
+        // All chat requests use OpenRouter's free-model router.
+        const aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${openRouterKey}`,
+            "Content-Type": "application/json",
+            "X-Title": "DivaLiskid AI"
+          },
+          body: JSON.stringify({
+            model: "openrouter/free",
+            messages: messagesForAI,
+            max_tokens: 16384
+          })
+        });
+        const selectedEngine = "OpenRouter Free Router";
+        const selectedModel = "openrouter/free";
 
         if (!aiResponse || !aiResponse.ok) {
           return Response.json({
@@ -201,8 +153,8 @@ Your name is DivaLiskid AI.`
           reply: replyText || "No response received.",
           engine: selectedEngine,
           model: result.model || selectedModel,
-          fallbackUsed: selectedEngine !== "OpenAI API" && Boolean(openAIKey && openAIModel),
-          openAIDiagnostic: selectedEngine !== "OpenAI API" ? openAIDiagnostic : ""
+          tier: "free",
+          fallbackUsed: false
         });
       } catch {
         return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
