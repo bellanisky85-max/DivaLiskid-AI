@@ -61,7 +61,7 @@ Do not claim to perform actions you have not performed.`
         body: JSON.stringify({
           model: "openrouter/free",
           messages: [systemMessage, ...safeMessages],
-          max_tokens: 4096,
+          max_tokens: 16384,
           stream: true
         }),
         signal: AbortSignal.timeout(120000)
