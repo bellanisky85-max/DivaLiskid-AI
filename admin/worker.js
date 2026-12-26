@@ -466,6 +466,7 @@ async function handleAiModels(request, env, user) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Runtime routes are deployed on the separate admin Worker and serve the main app.
     if (url.pathname.startsWith("/api/runtime/")) {
       const auth = await requireSignedInUser(request, env);
       if (auth.error) return auth.error;
