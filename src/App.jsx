@@ -20,8 +20,6 @@ import { supabase } from "./supabase.js";
 const BUCKET = "user-attachments";
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const tools = [
-  { name: "AI Chat", icon: "D", group: "CHAT" },
-
   { name: "Power Research", icon: "⌕", group: "EXPLORE AI" },
   { name: "AI Agents", icon: "D", group: "EXPLORE AI" },
   { name: "AI Memory", icon: "◉", group: "EXPLORE AI" },
