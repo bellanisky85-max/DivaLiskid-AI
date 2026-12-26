@@ -158,10 +158,10 @@ function CodeWorkspace({ onOpenChat }) {
   const fileNames = Object.keys(files);
   const html = files["index.html"] || "<!doctype html><html><body><h1>Create index.html</h1></body></html>";
   const previewDocument = html
-    .replace(/<link[^>]*href=["']style\\.css["'][^>]*>/i, "")
-    .replace(/<script[^>]*src=["']script\\.js["'][^>]*><\\/script>/i, "")
-    .replace(/<\\/head>/i, "<style>" + (files["style.css"] || "") + "</style></head>")
-    .replace(/<\\/body>/i, "<script>" + (files["script.js"] || "").replace(/<\\/script/gi, "<\\/script") + "</script></body>");
+    .replace(/<link[^>]*href=["']style\.css["'][^>]*>/i, "")
+    .replace(/<script[^>]*src=["']script\.js["'][^>]*><\/script>/i, "")
+    .replace(/<\/head>/i, "<style>" + (files["style.css"] || "") + "</style></head>")
+    .replace(/<\/body>/i, "<script>" + (files["script.js"] || "").replace(/<\/script/gi, "<\\/script") + "</script></body>");
 
   function updateFile(value) {
     setFiles(current => ({ ...current, [activeFile]: value }));
@@ -202,7 +202,7 @@ function CodeWorkspace({ onOpenChat }) {
       <section className="code-editor-panel">
         <div className="code-editor-tab"><span>●</span>{activeFile}<small>Editable</small></div>
         <textarea spellCheck="false" autoCapitalize="off" autoCorrect="off" value={files[activeFile] ?? ""} onChange={e => updateFile(e.target.value)} aria-label={"Code editor: " + activeFile}/>
-        <div className="code-editor-footer"><span>{(files[activeFile] || "").split("\\n").length} lines · {activeFile.split(".").pop().toUpperCase()}</span><button onClick={() => { setPreviewKey(v => v + 1); setShowPreview(true); setNotice("Preview refreshed."); }}>▶ Run preview</button></div>
+        <div className="code-editor-footer"><span>{(files[activeFile] || "").split("\n").length} lines · {activeFile.split(".").pop().toUpperCase()}</span><button onClick={() => { setPreviewKey(v => v + 1); setShowPreview(true); setNotice("Preview refreshed."); }}>▶ Run preview</button></div>
       </section>
     </div>
     {showPreview && <section className="code-preview-panel"><div className="code-preview-heading"><strong>LIVE PREVIEW</strong><button onClick={() => setPreviewKey(v => v + 1)}>↻ Refresh</button></div><iframe key={previewKey} title="Project live preview" sandbox="allow-scripts" srcDoc={previewDocument}/></section>}
