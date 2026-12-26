@@ -90,6 +90,128 @@ const starter = {
   "Screen Activity": ["Screen-session purpose", "Describe the screen session and who can view it"]
 };
 
+
+const codeStarterFiles = {
+  "index.html": `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My project</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="app">
+    <h1>My first project</h1>
+    <p>Edit this HTML, CSS and JavaScript in the Coding workspace.</p>
+    <button id="helloButton">Test JavaScript</button>
+    <p id="message" aria-live="polite"></p>
+  </main>
+</body>
+</html>`,
+  "style.css": `* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f3f4f6;
+  color: #182230;
+  font-family: Arial, sans-serif;
+}
+.app {
+  width: min(100%, 520px);
+  padding: 28px;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 10%);
+}
+button {
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 18px;
+  background: #2563eb;
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}`,
+  "script.js": `document.querySelector("#helloButton")?.addEventListener("click", () => {
+  document.querySelector("#message").textContent = "JavaScript is working!";
+});`
+};
+
+function CodeWorkspace({ onOpenChat }) {
+  const [files, setFiles] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("divaliskid-code-project") || "null");
+      return saved?.files || codeStarterFiles;
+    } catch { return codeStarterFiles; }
+  });
+  const [activeFile, setActiveFile] = useState("index.html");
+  const [projectName, setProjectName] = useState("My first project");
+  const [newFile, setNewFile] = useState("");
+  const [notice, setNotice] = useState("Ready. Edit a file, then select Preview.");
+  const [previewKey, setPreviewKey] = useState(0);
+  const [showPreview, setShowPreview] = useState(true);
+  const fileNames = Object.keys(files);
+  const html = files["index.html"] || "<!doctype html><html><body><h1>Create index.html</h1></body></html>";
+  const previewDocument = html
+    .replace(/<link[^>]*href=["']style\\.css["'][^>]*>/i, "")
+    .replace(/<script[^>]*src=["']script\\.js["'][^>]*><\\/script>/i, "")
+    .replace(/<\\/head>/i, "<style>" + (files["style.css"] || "") + "</style></head>")
+    .replace(/<\\/body>/i, "<script>" + (files["script.js"] || "").replace(/<\\/script/gi, "<\\/script") + "</script></body>");
+
+  function updateFile(value) {
+    setFiles(current => ({ ...current, [activeFile]: value }));
+  }
+  function saveProject() {
+    localStorage.setItem("divaliskid-code-project", JSON.stringify({ name: projectName, files, savedAt: new Date().toISOString() }));
+    setNotice("Project saved on this device.");
+  }
+  function addFile() {
+    const name = newFile.trim();
+    if (!name || name.includes("/") || name.includes("\\\\")) { setNotice("Enter a simple file name, such as app.js."); return; }
+    if (files[name]) { setNotice("That file already exists."); return; }
+    setFiles(current => ({ ...current, [name]: "" }));
+    setActiveFile(name); setNewFile(""); setNotice(name + " created.");
+  }
+  function downloadFile() {
+    const blob = new Blob([files[activeFile] || ""], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url; link.download = activeFile; link.click();
+    URL.revokeObjectURL(url);
+    setNotice("Downloaded " + activeFile + ".");
+  }
+  return <div className="code-workspace">
+    <div className="code-project-toolbar">
+      <label>Project name<input value={projectName} onChange={e => setProjectName(e.target.value)} /></label>
+      <div className="code-toolbar-actions">
+        <button onClick={saveProject}>Save project</button>
+        <button className="code-light-button" onClick={() => { setShowPreview(v => !v); setPreviewKey(v => v + 1); }}>{showPreview ? "Hide preview" : "Show preview"}</button>
+        <button className="code-light-button" onClick={downloadFile}>Download file</button>
+      </div>
+    </div>
+    <div className="code-editor-layout">
+      <aside className="code-file-panel">
+        <strong>PROJECT FILES</strong>
+        {fileNames.map(name => <button key={name} className={activeFile === name ? "active" : ""} onClick={() => setActiveFile(name)}><span>▤</span>{name}</button>)}
+        <div className="code-add-file"><input value={newFile} onChange={e => setNewFile(e.target.value)} placeholder="new-file.js" aria-label="New file name"/><button onClick={addFile}>＋ Add</button></div>
+      </aside>
+      <section className="code-editor-panel">
+        <div className="code-editor-tab"><span>●</span>{activeFile}<small>Editable</small></div>
+        <textarea spellCheck="false" autoCapitalize="off" autoCorrect="off" value={files[activeFile] ?? ""} onChange={e => updateFile(e.target.value)} aria-label={"Code editor: " + activeFile}/>
+        <div className="code-editor-footer"><span>{(files[activeFile] || "").split("\\n").length} lines · {activeFile.split(".").pop().toUpperCase()}</span><button onClick={() => { setPreviewKey(v => v + 1); setShowPreview(true); setNotice("Preview refreshed."); }}>▶ Run preview</button></div>
+      </section>
+    </div>
+    {showPreview && <section className="code-preview-panel"><div className="code-preview-heading"><strong>LIVE PREVIEW</strong><button onClick={() => setPreviewKey(v => v + 1)}>↻ Refresh</button></div><iframe key={previewKey} title="Project live preview" sandbox="allow-scripts" srcDoc={previewDocument}/></section>}
+    <div className="code-ai-help"><div><strong>Need help from DivaLiskid AI?</strong><p>Ask for code, debugging or an explanation. Your editor stays in this workspace; copy the AI's revised code into the selected file.</p></div><button onClick={() => onOpenChat?.("Coding workspace. Project: " + projectName + ". Current file: " + activeFile + ".\n\nCode:\n" + (files[activeFile] || "") + "\n\nHelp me write, debug or improve this file. Return the complete corrected file contents in a clean code block.")}>Ask AI for coding help ↗</button></div>
+    <p className="code-workspace-notice" role="status">{notice}</p>
+    <p className="code-workspace-note">Files and projects are saved in this browser on this device. The preview runs inside a restricted frame; it does not execute server-side code or install packages.</p>
+  </div>;
+}
+
 export default function FeatureSuite({ feature, onOpenChat }) {
   const [active, setActive] = useState(feature || "Feature Center");
   const [title, setTitle] = useState("");
@@ -158,7 +280,7 @@ export default function FeatureSuite({ feature, onOpenChat }) {
       {active !== "Feature Center" && <button className="suite-back" onClick={() => setActive("Feature Center")}>← All features</button>}
     </div>
 
-    {active === "Feature Center" ? <>
+    {["Coding", "Coding & App Builder"].includes(active) ? <CodeWorkspace onOpenChat={onOpenChat}/> : active === "Feature Center" ? <>
       <div className="suite-banner"><span>✳</span><div><strong>One workspace. Many capabilities.</strong><p>Feature screens and project controls are being prepared first. Real AI generation, cloud sync and device integrations will be connected in the engine stage.</p></div></div>
       {groups.map(group => <div className="suite-group" key={group.title}><h2><span>{group.icon}</span>{group.title}</h2><div className="suite-grid">{group.items.map(([name, description]) => <button className="suite-card" key={name} onClick={() => { setActive(name); setTitle(""); setDetails(""); setNotice(""); }}><span className="suite-card-icon">{group.icon}</span><strong>{name}</strong><p>{description}</p><span className="suite-open">Open workspace →</span></button>)}</div></div>)}
       <div className="suite-saved"><div><h2>Saved workspace drafts</h2><p>Drafts are saved on this device and sync to your account when the database is enabled.</p></div>{saved.length === 0 ? <span className="suite-empty">No drafts saved yet.</span> : saved.slice(0,5).map(item => <div className="suite-draft" key={item.id}><div><strong>{item.title}</strong><small>{item.feature} · {new Date(item.createdAt).toLocaleDateString()}</small></div><button onClick={() => removeDraft(item.id)}>Delete</button></div>)}</div>
