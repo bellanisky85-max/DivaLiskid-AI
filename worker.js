@@ -700,7 +700,7 @@ Your name is DivaLiskid AI.`
             const nativeResult = await env.AI.run(nativeModel, { messages: messagesForAI, max_tokens: 4096 });
             replyText = extractDivaNativeText(nativeResult);
             if (replyText) {
-              engine = "Diva Native Engine · Cloudflare Workers AI";
+              engine = "DivaLiskid Model Engine · Cloudflare Workers AI";
               model = nativeModel;
             } else {
               providerFailure = "Diva Native Engine returned an empty response; trying the configured fallback.";
@@ -804,8 +804,8 @@ Your name is DivaLiskid AI.`
           core: {
             name: "DivaLiskid Core",
             version: "1.1",
-            inferenceEngine: engine.includes("Diva Native Engine") ? "Diva Native Engine" : engine,
-            nativeModel: engine.includes("Diva Native Engine") ? model : null,
+            inferenceEngine: engine.includes("DivaLiskid Model Engine") ? "DivaLiskid Model Engine" : engine,
+            nativeModel: engine.includes("DivaLiskid Model Engine") ? model : null,
             task: coreTask,
             capabilities: ["task understanding", "workflow guidance", "coding assistance", "research structuring", "creative prompting", "document assistance", "learning support", "free-provider routing"]
           }
