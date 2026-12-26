@@ -679,7 +679,7 @@ export default {
             return Response.json({ error: "DivaLiskid could not reach the owner model service. Diagnostic: ADMIN_RUNTIME_UNREACHABLE. No other provider was selected automatically." }, { status: 503 });
           }
           if (!selectionResponse.ok) {
-            const runtimeErrorBody = (await selectionResponse.text()).slice(0, 240).replace(/[\\r\\n]+/g, " ").trim();
+            const runtimeErrorBody = (await selectionResponse.text()).slice(0, 240).replace(/[\\r\n]+/g, " ").trim();
             const runtimeRay = selectionResponse.headers.get("cf-ray") || "unavailable";
             return Response.json({
               error: "DivaLiskid could not verify the owner-selected AI model. Diagnostic: ADMIN_RUNTIME_HTTP_" + selectionResponse.status + "; response=" + runtimeErrorBody + "; cf-ray=" + runtimeRay + ". No other provider was selected automatically."
@@ -880,7 +880,7 @@ Your name is DivaLiskid AI.`
           engine,
           model,
           choices: [{ delta: { content: "" } }]
-        }) + "\\n\\n";
+        }) + "\n\n";
 
         if (nativeStream) {
           let nativeReader;
@@ -895,9 +895,9 @@ Your name is DivaLiskid AI.`
                     if (chunk.done) break;
                     if (chunk.value) controller.enqueue(chunk.value);
                   }
-                  controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+                  controller.enqueue(encoder.encode("data: [DONE]\n\n"));
                 } catch {
-                  controller.enqueue(encoder.encode("data: " + JSON.stringify({ error: { message: "The selected Cloudflare AI stream ended unexpectedly." } }) + "\\n\\n"));
+                  controller.enqueue(encoder.encode("data: " + JSON.stringify({ error: { message: "The selected Cloudflare AI stream ended unexpectedly." } }) + "\n\n"));
                 } finally {
                   controller.close();
                 }
@@ -917,12 +917,12 @@ Your name is DivaLiskid AI.`
           engine,
           model,
           choices: [{ delta: { content: replyText } }]
-        }) + "\\n\\n";
+        }) + "\n\n";
         const completedStream = new ReadableStream({
           start(controller) {
             controller.enqueue(encoder.encode(metadataEvent));
             controller.enqueue(encoder.encode(completeEvent));
-            controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
             controller.close();
           }
         });
