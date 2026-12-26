@@ -222,3 +222,54 @@ body,.admin-page{background:#fff!important;color:#202123!important}
 .theme-midnight .appearance-preview strong,.theme-ocean .appearance-preview strong,.theme-royal .appearance-preview strong{color:inherit}
 @media(max-width:850px){.app-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.appearance-options{grid-template-columns:repeat(2,minmax(0,1fr))}.layout-compact .app-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){.app-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.app-tile{min-height:118px;padding:13px!important}.layout-compact .app-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.layout-sidebar .admin-shell{display:block}.layout-sidebar .admin-nav{position:static!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:5px;margin-bottom:12px;padding:8px}.layout-sidebar .admin-nav button{width:auto;flex:1 1 auto}.appearance-options{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-stats{grid-template-columns:1fr}}
+
+
+/* Midnight glass is the selected default dashboard appearance. */
+.admin-page.theme-midnight{background:radial-gradient(ellipse at 18% 0%,#24334f 0%,#121a2a 43%,#0c111d 100%)!important;color:#f4f7ff!important}
+.theme-midnight .admin-top,.theme-midnight .admin-card,.theme-midnight .admin-nav,.theme-midnight .admin-stats article,.theme-midnight .section-card{background:rgba(28,39,58,.76)!important;border-color:rgba(180,202,236,.17)!important;color:#f4f7ff!important;backdrop-filter:blur(18px)}
+.theme-midnight .admin-top strong,.theme-midnight .welcome h1,.theme-midnight .admin-card h1,.theme-midnight .admin-card h2,.theme-midnight .admin-stats strong,.theme-midnight .section-title h2{color:#f4f7ff!important}
+.theme-midnight .admin-card p,.theme-midnight .welcome p,.theme-midnight .admin-stats small,.theme-midnight .admin-stats span,.theme-midnight .admin-top a{color:#b9c7dc!important}
+.theme-midnight .admin-nav{background:rgba(21,31,48,.74)!important}
+.theme-midnight .admin-nav button{color:#d4def0!important}
+.theme-midnight .admin-nav button.selected{background:rgba(128,158,210,.22)!important;color:#fff!important}
+.theme-midnight .app-tile,.theme-midnight .appearance-choice{background:rgba(39,53,76,.62)!important;border-color:rgba(191,211,243,.18)!important;color:#f4f7ff!important;backdrop-filter:blur(18px)}
+.theme-midnight .app-tile-icon{background:rgba(143,172,222,.18);color:#dbe8ff}
+.theme-midnight .app-tile small,.theme-midnight .appearance-choice small{color:#b9c7dc}
+.theme-midnight .appearance-choice.chosen{background:rgba(111,148,211,.25)!important;border-color:#a9c5f4!important}
+.theme-midnight .appearance-preview,.theme-midnight .config-engine,.theme-midnight .integration-state,.theme-midnight .account-security-panel{background:rgba(39,53,76,.58)!important;border-color:rgba(191,211,243,.18)!important;color:#f4f7ff}
+.theme-midnight .appearance-preview span,.theme-midnight .appearance-preview strong{color:#d5e2f7}
+.theme-midnight .admin-card button,.theme-midnight .welcome button{background:#e6edfa;color:#111827}
+.theme-midnight .admin-card button.secondary,.theme-midnight .welcome button.secondary{border-color:rgba(191,211,243,.3);background:rgba(255,255,255,.05);color:#e8efff}
+.theme-midnight .workspace-table th{color:#c9d6eb;background:rgba(255,255,255,.05)}
+.theme-midnight .workspace-table td{color:#e3eaf6;border-color:rgba(191,211,243,.12)}
+.theme-midnight .workspace-table code{color:#d8e5ff}
+.theme-midnight .form-hint,.theme-midnight .pending{color:#b9c7dc!important}
+.theme-midnight .admin-search{color:#dce7f8}
+.theme-midnight .admin-search input{background:rgba(9,15,27,.65);border-color:rgba(191,211,243,.22);color:#fff}
+.theme-midnight .admin-stats article{box-shadow:0 12px 30px rgba(0,0,0,.16)}
+.style-glass .admin-card,.style-glass .admin-nav,.style-glass .admin-stats article,.style-glass .app-tile,.style-glass .appearance-choice{backdrop-filter:blur(18px);box-shadow:0 12px 34px rgba(0,0,0,.14)}
+.style-glass .admin-card,.style-glass .admin-nav,.style-glass .admin-stats article,.style-glass .app-tile{border-radius:17px}
+.layout-grid .admin-nav{display:none!important}
+.layout-grid .admin-shell{grid-template-columns:minmax(0,1fr)!important;gap:0!important}
+.layout-grid .admin-content{width:100%}
+.layout-grid .app-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.layout-grid .admin-shell .admin-nav-backdrop{display:none}
+.workspace-toolbar{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.workspace-toolbar p{margin:0}
+.workspace-toolbar .admin-search{flex:1;min-width:190px}
+.data-table-wrap{width:100%;overflow-x:auto;border:1px solid #e3e5e9;border-radius:12px;margin-top:12px}
+.workspace-table{width:100%;border-collapse:collapse;min-width:620px;font-size:12px}
+.workspace-table th,.workspace-table td{padding:12px;text-align:left;border-bottom:1px solid #e8e9ed;vertical-align:top}
+.workspace-table th{background:#f6f7f9;color:#414653;font-size:10px;text-transform:uppercase;letter-spacing:.6px}
+.workspace-table td code{font-size:10px;overflow-wrap:anywhere}
+.overview-refresh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 15px;color:#737780;font-size:11px}
+.integration-state,.account-security-panel,.config-engine{padding:18px;border:1px solid #e2e4e8;border-radius:14px;background:#f7f8fa}
+.integration-state h3,.account-security-panel h3,.config-engine h3{margin:0 0 9px;font-size:16px}
+.integration-pill{display:inline-block;padding:6px 10px;border-radius:20px;background:#fff0d9;color:#8b5700;font-size:10px;font-weight:800}
+.account-security-facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0;padding:14px;border-radius:12px;background:rgba(255,255,255,.05)}
+.account-security-facts span{color:#aebbd0;font-size:12px}
+.account-security-facts strong{font-size:12px}
+.theme-midnight .account-security-facts{background:rgba(255,255,255,.05)}
+.theme-midnight .danger-button{background:#8f3545!important;color:#fff!important;border:1px solid #b95b6a!important}
+@media(max-width:760px){.layout-grid .app-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-stats{grid-template-columns:1fr}.workspace-table{min-width:590px}}
+@media(max-width:520px){.layout-grid .app-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.overview-refresh{align-items:flex-start;flex-direction:column}.account-security-facts{grid-template-columns:1fr 1fr}}
