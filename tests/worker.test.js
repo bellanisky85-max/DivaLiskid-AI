@@ -71,3 +71,20 @@ test("GitHub repository names must be owner/repository slugs", () => {
   assert.equal(isValidDivaRepositoryName("../other/repo"), false);
   assert.equal(isValidDivaRepositoryName("owner"), false);
 });
+
+test("repository inspection discovers common files in other project layouts", () => {
+  const selected = selectSelfImprovementFiles([
+    { path: "index.html", type: "blob", size: 1200 },
+    { path: "style.css", type: "blob", size: 500 },
+    { path: "script.js", type: "blob", size: 900 },
+    { path: "src/main.jsx", type: "blob", size: 1000 },
+    { path: "node_modules/react/index.js", type: "blob", size: 50 },
+    { path: ".env", type: "blob", size: 20 },
+    { path: "private-key.json", type: "blob", size: 20 }
+  ]);
+  assert.ok(selected.includes("index.html"));
+  assert.ok(selected.includes("script.js"));
+  assert.ok(!selected.includes("node_modules/react/index.js"));
+  assert.ok(!selected.includes(".env"));
+  assert.ok(!selected.includes("private-key.json"));
+});
