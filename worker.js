@@ -682,6 +682,11 @@ export default {
         const latestUserText = [...safeMessages].reverse().find(message => message.role === "user")?.content || "";
         const taskText = latestUserText.toLowerCase();
         const coreTask = classifyDivaTask(taskText);
+        if (selectedRuntimeModel && Array.isArray(selectedRuntimeModel.tasks) && selectedRuntimeModel.tasks.length && !selectedRuntimeModel.tasks.includes(coreTask)) {
+          return Response.json({
+            error: "The owner-selected model is not enabled for this task. Select DivaLiskid Model Engine or an optional model configured for this task."
+          }, { status: 409 });
+        }
 
         const systemMessage = {
           role: "system",
