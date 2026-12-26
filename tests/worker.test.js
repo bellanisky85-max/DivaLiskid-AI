@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyDivaTask, selectSelfImprovementFiles, applyDivaUnifiedDiff, isValidDivaRepositoryName } from "../worker.js";
+import { classifyDivaTask, selectSelfImprovementFiles, applyDivaUnifiedDiff, isValidDivaRepositoryName, summarizeDivaCheckRuns } from "../worker.js";
 
 test("Diva Core classifies coding work", () => {
   assert.equal(classifyDivaTask("Please debug this React API bug"), "coding");
@@ -87,4 +87,12 @@ test("repository inspection discovers common files in other project layouts", ()
   assert.ok(!selected.includes("node_modules/react/index.js"));
   assert.ok(!selected.includes(".env"));
   assert.ok(!selected.includes("private-key.json"));
+});
+
+
+test("self-improvement check summary reports pending, running, success and failure accurately", () => {
+  assert.equal(summarizeDivaCheckRuns([]).overall, "pending");
+  assert.equal(summarizeDivaCheckRuns([{ name: "tests", status: "in_progress", conclusion: null }]).overall, "running");
+  assert.equal(summarizeDivaCheckRuns([{ name: "tests", status: "completed", conclusion: "success" }, { name: "build", status: "completed", conclusion: "success" }]).overall, "success");
+  assert.equal(summarizeDivaCheckRuns([{ name: "tests", status: "completed", conclusion: "failure" }]).overall, "failure");
 });
