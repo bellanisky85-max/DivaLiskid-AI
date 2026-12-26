@@ -199,6 +199,13 @@ async function handleAiModels(request, env, user) {
       if (!check.ok) return json({ error: "Could not verify the selected model." }, 502);
       const [item] = await check.json();
       if (!item || !item.enabled) return json({ error: "Only an enabled optional model can be selected." }, 400);
+      const taskCheck = await dbRequest(env, "diva_ai_models?select=tasks&id=eq." + encodeURIComponent(modelId) + "&limit=1");
+      if (!taskCheck.ok) return json({ error: "Could not verify the selected model's task capabilities." }, 502);
+      const [taskModel] = await taskCheck.json();
+      const chatTasks = ["general", "coding", "research", "learning", "planning"];
+      if (Array.isArray(taskModel?.tasks) && taskModel.tasks.length && !taskModel.tasks.some(task => chatTasks.includes(task))) {
+        return json({ error: "This model is configured for media tasks, not text chat. Choose a chat-capable model instead." }, 400);
+      }
     }
     const update = await dbRequest(env, "diva_ai_runtime_settings?singleton=eq.true", {
       method: "PATCH", headers: { Prefer: "return=representation" },
@@ -264,6 +271,10 @@ async function handleAiModels(request, env, user) {
       if (setting?.selected_model_id === idMatch[1]) {
         const preview = await request.clone().json().catch(() => ({}));
         if (preview.enabled === false) return json({ error: "This model is currently selected for chat. Switch back to DivaLiskid Model Engine before disabling it." }, 409);
+        const chatTasks = ["general", "coding", "research", "learning", "planning"];
+        if (Array.isArray(preview.tasks) && preview.tasks.length && !preview.tasks.some(task => chatTasks.includes(task))) {
+          return json({ error: "This model is currently selected for chat. Keep at least one text-chat task enabled or switch to DivaLiskid Model Engine first." }, 409);
+        }
       }
     }
     const raw = await request.text();
