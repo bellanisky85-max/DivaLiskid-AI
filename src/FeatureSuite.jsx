@@ -10,7 +10,7 @@ const groups = [
     ["Power Research","Plan investigations, collect sources and organize findings into reports."],
     ["Coding","Write, explain, debug and organize code projects."],
     ["Coding & App Builder","Plan apps, websites and code projects with file and task workspaces."],
-    ["Diva Self-Improvement","Review DivaLiskid features, prepare code patches, test plans and approval-ready upgrades."]
+    ["Diva Self-Improvement","Inspect the real repository and prepare evidence-based, approval-controlled upgrades."],
     ["Project Studio","Keep project briefs, milestones, decisions and working notes together."],
     ["Translation","Prepare text for translation and choose source and target languages."]
   ]},
