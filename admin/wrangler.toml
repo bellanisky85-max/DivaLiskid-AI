@@ -5,3 +5,7 @@ compatibility_date = "2026-12-23"
 [assets]
 directory = "./dist"
 binding = "ASSETS"
+
+[vars]
+VITE_SUPABASE_URL = "https://ftyqrdsspyxjcxnncywx.supabase.co"
+VITE_SUPABASE_ANON_KEY = "sb_publishable_UV9Jylh9-zNuLaEs3oLydw_JRfJuWK"
