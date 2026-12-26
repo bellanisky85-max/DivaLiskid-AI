@@ -91,7 +91,7 @@ const starter = {
 };
 
 
-const codeStarterFiles = {
+const originalCodeStarterFiles = {
   "index.html": `<!doctype html>
 <html lang="en">
 <head>
@@ -142,11 +142,101 @@ button {
 });`
 };
 
+const codeStarterFiles = {
+  "index.html": `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f7fa">
+  <title>My First Project</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="app">
+    <h1>My First Project</h1>
+    <p>Edit this HTML, CSS and JavaScript in the Coding workspace.</p>
+    <button id="helloButton" type="button">Test JavaScript</button>
+    <p id="message" aria-live="polite"></p>
+  </main>
+</body>
+</html>`,
+  "style.css": `* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #f5f7fa;
+  color: #222;
+}
+
+.app {
+  width: 100%;
+  max-width: 680px;
+  padding: 32px;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+}
+
+h1 {
+  color: #243b53;
+}
+
+button {
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 8px;
+  background: #2878d0;
+  color: white;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #185da8;
+}
+
+button:focus-visible {
+  outline: 3px solid #80baff;
+  outline-offset: 3px;
+}
+
+#message {
+  font-weight: 600;
+  color: #16834a;
+}`,
+  "script.js": `const button = document.getElementById("helloButton");
+const message = document.getElementById("message");
+
+button.addEventListener("click", () => {
+  message.textContent =
+    "JavaScript is working! Your first project is alive.";
+});`
+};
+
+function isOriginalStarterProject(files) {
+  return files &&
+    Object.keys(files).length === 3 &&
+    files["index.html"]?.includes('<title>My project</title>') &&
+    files["index.html"]?.includes('Edit this HTML, CSS and JavaScript in the Coding workspace.') &&
+    files["style.css"]?.includes('background: #f3f4f6;') &&
+    files["script.js"]?.includes('"JavaScript is working!"');
+}
+
 function CodeWorkspace({ onOpenChat }) {
   const [files, setFiles] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("divaliskid-code-project") || "null");
-      return saved?.files || codeStarterFiles;
+      return saved?.files ? (isOriginalStarterProject(saved.files) ? codeStarterFiles : saved.files) : codeStarterFiles;
     } catch { return codeStarterFiles; }
   });
   const [activeFile, setActiveFile] = useState("index.html");
