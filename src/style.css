@@ -961,3 +961,129 @@ html,body,#root{
   padding-top:5px!important;
   padding-bottom:calc(5px + env(safe-area-inset-bottom))!important;
 }
+
+
+/* Owner-selected appearance: System font, 15px chat text, purple 35% overlay. */
+.app-shell{
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+  font-size:var(--diva-font-size,15px)!important;
+}
+.app-shell button,.app-shell input,.app-shell textarea,.app-shell select{
+  font-family:inherit;
+}
+.chat-page .message-body p,
+.chat-page .composer-premium textarea,
+.chat-page .welcome-prompt p{
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+  font-size:15px!important;
+}
+.sidebar-backdrop{
+  background:rgba(var(--diva-overlay-color,124,58,237),var(--diva-overlay-opacity,.35))!important;
+}
+.app-shell:has(.sidebar.sidebar-open)::before{
+  background:rgba(var(--diva-overlay-color,124,58,237),var(--diva-overlay-opacity,.35))!important;
+}
+
+/* Recent Chats is a compact, collapsed-by-default row with its own scroll area. */
+.sidebar-history{
+  flex:0 0 auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  margin:2px 0 8px!important;
+  padding:0!important;
+  overflow:visible!important;
+}
+.history-toggle{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  min-height:38px;
+  padding:8px 10px;
+  border:1px solid #34343b;
+  border-radius:9px;
+  background:#202025;
+  color:#ededf3;
+  text-align:left;
+  font-size:12px;
+  font-weight:650;
+}
+.history-toggle>span:first-child{flex:1}
+.history-count{color:#aaa3bd;font-size:10px;font-weight:600}
+.history-chevron{color:#c4b5fd;font-size:16px;line-height:1}
+.history-scroll-area{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  max-height:180px;
+  min-height:0;
+  margin-top:5px;
+  padding:3px 2px 5px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#686174 transparent;
+}
+.sidebar-history .history-scroll-area .history-empty{padding:8px 9px}
+.sidebar-history .history-scroll-area .history-item{flex:0 0 auto}
+
+/* Keep voice actions and the composer together at the bottom while only messages scroll. */
+.chat-page .chat-workspace{
+  display:flex!important;
+  flex-direction:column!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+.chat-page .messages{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+}
+.chat-page .composer-area{
+  position:sticky!important;
+  bottom:0!important;
+  z-index:5;
+  flex:0 0 auto!important;
+  margin-top:auto!important;
+  background:#fff!important;
+  padding-bottom:calc(8px + env(safe-area-inset-bottom))!important;
+}
+.chat-page .composer-premium{
+  flex-wrap:nowrap!important;
+  align-items:center!important;
+}
+.chat-page .composer-premium textarea{
+  flex:1 1 auto!important;
+  min-width:0!important;
+  font-size:15px!important;
+}
+.chat-page .composer-premium .voice-tools{
+  flex:0 0 auto!important;
+  align-self:center!important;
+}
+.chat-page .composer-premium .send-button{
+  width:40px!important;
+  height:40px!important;
+  flex:0 0 40px!important;
+  border-radius:50%!important;
+  background:var(--diva-send-color,#7c3aed)!important;
+  color:#fff!important;
+  font-size:20px!important;
+}
+.chat-page .composer-premium .send-button:hover{filter:brightness(.92)}
+.chat-page .composer-premium .send-button:disabled{
+  background:#c4b5fd!important;
+  color:#fff!important;
+  opacity:.8!important;
+}
+.chat-page .composer-premium .send-button.stop-generation{
+  background:var(--diva-send-color,#7c3aed)!important;
+  color:#fff!important;
+}
+@media(max-width:520px){
+  .chat-page .composer-premium .send-button{
+    width:36px!important;height:36px!important;flex-basis:36px!important;
+  }
+  .history-scroll-area{max-height:150px}
+}
