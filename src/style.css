@@ -1392,3 +1392,31 @@ html,body,#root{
     gap:3px!important;
   }
 }
+
+
+/* Strong, clear DivaLiskid accent on the mobile menu button and selected navigation. */
+.app-shell .mobile-menu.menu-toggle{
+  -webkit-tap-highlight-color:transparent!important;
+  transition:background .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease!important;
+}
+.app-shell .mobile-menu.menu-toggle:active,
+.app-shell .mobile-menu.menu-toggle[aria-expanded="true"],
+.app-shell .mobile-menu.menu-toggle:focus-visible{
+  background:#6d28d9!important;
+  border-color:#5b21b6!important;
+  color:#fff!important;
+  box-shadow:0 0 0 3px rgba(109,40,217,.22)!important;
+}
+.app-shell .sidebar .side-nav button.selected{
+  background:#6d28d9!important;
+  border-left:4px solid #4c1d95!important;
+  color:#fff!important;
+  font-weight:750!important;
+  box-shadow:0 2px 8px rgba(91,33,182,.2)!important;
+}
+.app-shell .sidebar .side-nav button.selected .nav-icon{
+  color:#fff!important;
+}
+.app-shell .mobile-menu.menu-toggle:focus:not(:focus-visible){
+  outline:none!important;
+}
