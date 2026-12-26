@@ -122,7 +122,11 @@ function validateModel(input, requireKey = true) {
 
 async function readSelectedModel(env) {
   const settingResponse = await dbRequest(env, "diva_ai_runtime_settings?select=selected_model_id&singleton=eq.true&limit=1");
-  if (!settingResponse.ok) throw new Error("Runtime model settings are missing. Apply the runtime-selection migration in Supabase.");
+  if (!settingResponse.ok) {
+    // Until the owner applies the new migration, preserve the first-party native default.
+    if (settingResponse.status === 404) return null;
+    throw new Error("Could not read runtime model settings.");
+  }
   const [settings] = await settingResponse.json();
   if (!settings?.selected_model_id) return null;
   const modelResponse = await dbRequest(env, "diva_ai_models?select=id,name,provider,model,base_url,api_key_ciphertext,enabled,tasks,priority,source&id=eq." + encodeURIComponent(settings.selected_model_id) + "&limit=1");
