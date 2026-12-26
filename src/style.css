@@ -1212,3 +1212,25 @@ html,body,#root{
     flex-basis:36px!important;
   }
 }
+
+
+/* Composer alignment: attachment stays left; voice actions stay beside send on right. */
+.app-shell .page-main.chat-page .composer-premium > .attach-button{
+  order:1!important;
+  margin-right:0!important;
+}
+.app-shell .page-main.chat-page .composer-premium > .voice-tools{
+  order:2!important;
+  margin-left:auto!important;
+  justify-content:flex-end!important;
+}
+.app-shell .page-main.chat-page .composer-premium > .send-button{
+  order:3!important;
+  margin-left:0!important;
+}
+@media(max-width:520px){
+  .app-shell .page-main.chat-page .composer-premium > .voice-tools{
+    margin-left:auto!important;
+    gap:2px!important;
+  }
+}
