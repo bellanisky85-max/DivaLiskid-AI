@@ -723,7 +723,7 @@ Your name is DivaLiskid AI.`
             providerFailure = "Diva Native Engine (Cloudflare Workers AI) is not available.";
           }
         } else if (selectedRuntimeModel.source === "cloudflare_workers_ai") {
-          if (!env.AI || !(typeof selectedRuntimeModel.model !== "string" || !selectedRuntimeModel.model.startsWith("@cf/") || /\\s/.test(selectedRuntimeModel.model))) {
+          if (!env.AI || typeof selectedRuntimeModel.model !== "string" || !selectedRuntimeModel.model.startsWith("@cf/") || selectedRuntimeModel.model.trim() !== selectedRuntimeModel.model) {
             providerFailure = "The owner-selected Cloudflare model is unavailable or has an invalid model ID.";
           } else {
             try {
@@ -784,7 +784,7 @@ Your name is DivaLiskid AI.`
             );
             if (geminiResponse.ok) {
               const result = await geminiResponse.json();
-              replyText = (result.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\\n").trim();
+              replyText = (result.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join(String.fromCharCode(10)).trim();
               engine = "DivaLiskid Core → Google Gemini API · Explicit diagnostic";
               model = "gemini-3.5-flash-lite";
             } else {
