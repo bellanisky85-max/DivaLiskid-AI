@@ -2,6 +2,7 @@
 export function classifyDivaTask(text) {
   const t = String(text || "").toLowerCase();
   const rules = [
+    ["self_description", /\b(who are you|what are you|what powers you|which model are you|what model are you|are you diva(native)?|tell me about yourself)\b/],
     ["coding", /\b(code|coding|program|programming|debug|bug|stack trace|javascript|typescript|python|react|html|css|sql|api|github|build an app|software|function|compile|terminal|recode|refactor)\b/],
     ["research", /\b(research|analy[sz]e|compare|evidence|sources|investigate|technical analysis|architecture|strategy|deep dive)\b/],
     ["image_creation", /\b(image|picture|illustration|logo|poster|artwork|draw|visual design)\b/],
@@ -13,6 +14,20 @@ export function classifyDivaTask(text) {
   ];
   for (const [task, pattern] of rules) if (pattern.test(t)) return task;
   return "general";
+}
+
+export const DIVA_NATIVE_MODEL_DEFAULT = "@cf/google/gemma-4-26b-a4b-it";
+
+export function extractDivaNativeText(result) {
+  if (typeof result === "string") return result.trim();
+  const content = result?.response ?? result?.choices?.[0]?.message?.content ?? result?.result?.response ?? "";
+  if (Array.isArray(content)) return content.map(part => typeof part === "string" ? part : String(part?.text || "")).join("\n").trim();
+  return typeof content === "string" ? content.trim() : "";
+}
+
+export function divaNativeModelName(configuredModel) {
+  const model = typeof configuredModel === "string" ? configuredModel.trim() : "";
+  return model && /^@cf\/[a-z0-9._/-]+$/i.test(model) ? model : DIVA_NATIVE_MODEL_DEFAULT;
 }
 
 function divaTaskGuidance(task) {
@@ -597,8 +612,8 @@ export default {
       const supabaseUrl = env.VITE_SUPABASE_URL;
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
 
-      if ((!openRouterKey && !geminiKey) || !supabaseUrl || !supabaseKey) {
-        return Response.json({ error: "Server configuration is incomplete. Add at least one free AI provider key." }, { status: 500 });
+      if ((!env.AI && !openRouterKey && !geminiKey) || !supabaseUrl || !supabaseKey) {
+        return Response.json({ error: "Server configuration is incomplete. Connect the Diva Native Engine (Workers AI) or configure an available fallback provider." }, { status: 500 });
       }
 
       const auth = request.headers.get("Authorization") || "";
@@ -654,7 +669,7 @@ export default {
         const taskText = latestUserText.toLowerCase();
         const coreTask = classifyDivaTask(taskText);
 
-        // DivaLiskid Core selects only explicitly free OpenRouter model variants.
+        // DivaLiskid Core selects a task workflow; the Native Engine is the preferred inference path.
         let selectedModel = "openrouter/free";
         let routeLabel = "General";
         if (coreTask === "coding") { selectedModel = "recursive/flint-v1.1:free"; routeLabel = "Coding specialist"; }
@@ -664,7 +679,7 @@ export default {
           role: "system",
           content: `You are DivaLiskid AI: one unified, highly capable assistant.
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
-The user should never need to select an AI model. Do not claim to be ChatGPT or another provider. You are coordinated by DivaLiskid Core, the first-party orchestration and task-intelligence layer. Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} Core is not itself a trained language model; identify the actual inference engine honestly. This request is routed through ${geminiTestRequested ? "Google Gemini API for an explicitly requested provider test" : "OpenRouter using free model variants, with Google Gemini as a free-tier fallback when OpenRouter is unavailable"}. The underlying third-party model may vary by task and availability. If asked what powers a reply, explain the actual engine and model shown by the app. Never claim DivaLiskid AI owns, trained, or fine-tuned the underlying model.
+The user should never need to select an AI model. Do not claim to be ChatGPT or another provider. You are coordinated by DivaLiskid Core, the first-party orchestration and task-intelligence layer. Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} Core is not itself a trained language model; identify the actual inference engine honestly. The preferred inference path is Diva Native Engine, which runs the configured open-weight model through the Cloudflare Workers AI binding. The model weights are provided by their publisher and are not claimed as trained or owned by DivaLiskid. If Native Engine is unavailable, Core may use OpenRouter free models and then the configured Gemini free tier. An explicit /test-gemini command bypasses Native Engine and OpenRouter. Always identify the actual engine and model that returned the answer.
 For coding, provide correct, runnable solutions and explain assumptions. For research, distinguish established facts from uncertainty and never pretend to have searched the live web unless a search tool was actually used. For complex reasoning, structure the answer and check it for consistency.
 Be accurate, useful, direct, and honest. Never claim to have performed actions you have not performed. Respect privacy, consent, and device permissions. Never request passwords, banking credentials or private device information.
 Your name is DivaLiskid AI.`
@@ -677,8 +692,26 @@ Your name is DivaLiskid AI.`
         let fallbackUsed = false;
         let providerFailure = null;
 
-        // First try the task-selected OpenRouter free model when configured.
-        if (openRouterKey && !geminiTestRequested) {
+        // Primary inference: Diva Native Engine backed by a Cloudflare Workers AI open-weight model.
+        // Cloudflare hosts inference; DivaLiskid owns the orchestration and product integration, not the upstream model weights.
+        if (env.AI && !geminiTestRequested) {
+          const nativeModel = divaNativeModelName(env.DIVA_NATIVE_MODEL);
+          try {
+            const nativeResult = await env.AI.run(nativeModel, { messages: messagesForAI, max_tokens: 4096 });
+            replyText = extractDivaNativeText(nativeResult);
+            if (replyText) {
+              engine = "Diva Native Engine · Cloudflare Workers AI";
+              model = nativeModel;
+            } else {
+              providerFailure = "Diva Native Engine returned an empty response; trying the configured fallback.";
+            }
+          } catch (error) {
+            providerFailure = error?.name === "TimeoutError" ? "Diva Native Engine timed out; trying the configured fallback." : "Diva Native Engine is temporarily unavailable; trying the configured fallback.";
+          }
+        }
+
+        // Fallback 1: task-selected OpenRouter free model.
+        if (!replyText && openRouterKey && !geminiTestRequested) {
           const requestHeaders = {
             Authorization: "Bearer " + openRouterKey,
             "Content-Type": "application/json",
@@ -707,6 +740,7 @@ Your name is DivaLiskid AI.`
                 ? messageContent.map(part => typeof part === "string" ? part : (part.text || "")).join("\n")
                 : (messageContent || "");
               engine = "DivaLiskid Core → OpenRouter Free Router · " + routeLabel;
+              fallbackUsed = Boolean(env.AI);
               model = result.model || selectedModel;
             } else {
               providerFailure = "OpenRouter returned HTTP " + aiResponse.status;
@@ -718,7 +752,7 @@ Your name is DivaLiskid AI.`
           }
         }
 
-        // A timeout or network error from OpenRouter must not skip Gemini fallback.
+        // Fallback 2: Gemini free tier, unless the user explicitly requested the Gemini test.
         if (!replyText && geminiKey) {
           try {
             const geminiContents = safeMessages.map(message => ({
@@ -743,7 +777,7 @@ Your name is DivaLiskid AI.`
               replyText = (result.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\n").trim();
               engine = "DivaLiskid Core → Google Gemini API · Free tier";
               model = "gemini-3.5-flash-lite";
-              fallbackUsed = Boolean(openRouterKey);
+              fallbackUsed = Boolean(env.AI || openRouterKey);
             } else {
               providerFailure = "Gemini returned HTTP " + geminiResponse.status;
             }
@@ -765,11 +799,13 @@ Your name is DivaLiskid AI.`
           reply: replyText,
           engine,
           model,
-          tier: "free",
+          tier: engine.includes("Cloudflare Workers AI") ? "Cloudflare Workers AI free allocation (usage-limited)" : "fallback provider free tier",
           fallbackUsed,
           core: {
             name: "DivaLiskid Core",
-            version: "1.0",
+            version: "1.1",
+            inferenceEngine: engine.includes("Diva Native Engine") ? "Diva Native Engine" : engine,
+            nativeModel: engine.includes("Diva Native Engine") ? model : null,
             task: coreTask,
             capabilities: ["task understanding", "workflow guidance", "coding assistance", "research structuring", "creative prompting", "document assistance", "learning support", "free-provider routing"]
           }
