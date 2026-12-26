@@ -98,11 +98,15 @@ async function writeAudit(env, userId, action, targetId, details = {}) {
 
 
 const builtInCatalog = [
-  { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", provider: "Cloudflare Workers AI", model: "@cf/deepseek-ai/deepseek-v4.1-flash-1214", tasks: ["general","coding","research","planning"], category: "Reasoning", description: "Advanced reasoning and long-horizon agent workflows." },
-  { id: "glm-5.3", name: "GLM 5.3", provider: "Cloudflare Workers AI", model: "@cf/zai-org/glm-5.3", tasks: ["general","coding","research","planning"], category: "Coding", description: "Agentic coding, reasoning and structured tool workflows." },
-  { id: "qwen3.8-27b", name: "Qwen 3.8 27B", provider: "Cloudflare Workers AI", model: "@cf/qwen/qwen3.8-27b", tasks: ["general","coding","research","learning"], category: "Multimodal", description: "General assistant model with vision and multilingual capabilities." },
-  { id: "flux-2-klein-4b", name: "FLUX.2 Klein 4B", provider: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-2-klein-4b", tasks: ["image_creation"], category: "Image", description: "Fast image generation and editing model." }
+  { id: "gemma-4-26b", name: "Gemma 4 26B A4B", provider: "Cloudflare Workers AI", model: "@cf/google/gemma-4-26b-a4b-it", tasks: ["general","coding","research","learning","planning"], category: "Reasoning", description: "First-party default inference model. Uses the Cloudflare Workers AI free daily allocation." },
+  { id: "glm-4.7-flash", name: "GLM 4.7 Flash", provider: "Cloudflare Workers AI", model: "@cf/zai-org/glm-4.7-flash", tasks: ["general","coding","research","learning","planning"], category: "Coding", description: "Fast general and coding model listed among Workers AI free-plan options." },
+  { id: "nemotron-3-120b", name: "NVIDIA Nemotron 3 120B", provider: "Cloudflare Workers AI", model: "@cf/nvidia/nemotron-3-120b-a12b", tasks: ["general","coding","research","planning"], category: "Reasoning", description: "Large open-weight model listed among Workers AI free-plan options." },
+  { id: "qwen-3.8-27b", name: "Qwen 3.8 27B", provider: "Cloudflare Workers AI", model: "@cf/qwen/qwen3.8-27b", tasks: ["general","coding","research","learning"], category: "Multimodal", description: "General assistant model with vision and multilingual capabilities; check current account access." }
 ];
+const savedSecretProviders = {
+  gemini: { name: "Google Gemini 3.5 Flash-Lite", provider: "Google Gemini API", model: "gemini-3.5-flash-lite", source: "gemini_env", tasks: ["general","coding","research","learning","planning"] },
+  openrouter: { name: "OpenRouter Free Models", provider: "OpenRouter", model: "openrouter/free", source: "openrouter_env", tasks: ["general","coding","research","learning","planning"] }
+};
 const allowedTasks = new Set(["general", "coding", "research", "image_creation", "video_creation", "audio_creation", "document_work", "learning", "planning"]);
 
 function validateModel(input, requireKey = true) {
@@ -215,11 +219,62 @@ async function handleAiModels(request, env, user) {
     await writeAudit(env, user.id, "ai_model.selection_changed", modelId, { selected_model_id: modelId });
     return json({ selectedModelId: modelId });
   }
+  if (request.method === "GET" && url.pathname.endsWith("/catalog/openrouter-free")) {
+    const response = await fetch("https://openrouter.ai/api/v1/models", { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) return json({ error: "OpenRouter's free-model catalogue is temporarily unavailable." }, 502);
+    const payload = await response.json();
+    const models = (Array.isArray(payload?.data) ? payload.data : [])
+      .filter(item => typeof item?.id === "string" && item.id.endsWith(":free") && Number(item?.pricing?.prompt) === 0 && Number(item?.pricing?.completion) === 0)
+      .map(item => ({ id: item.id, name: item.name || item.id, description: String(item.description || "Free-variant model on OpenRouter. Availability and rate limits are controlled by OpenRouter.").slice(0, 240), contextLength: item.context_length || null }))
+      .sort((a,b) => a.name.localeCompare(b.name));
+    return json({ models: [{ id: "openrouter/free", name: "OpenRouter Free Models Router", description: "Automatically chooses from currently available free models.", contextLength: null }, ...models] });
+  }
+  if (request.method === "POST" && url.pathname.endsWith("/connect-provider")) {
+    let input;
+    try { input = await request.json(); } catch { return json({ error: "Invalid provider connection request." }, 400); }
+    const item = savedSecretProviders[input?.providerId];
+    if (!item) return json({ error: "That saved provider is not available." }, 404);
+    const existing = await dbRequest(env, "diva_ai_models?select=id,name,provider,model,enabled,tasks,priority,source&model=eq." + encodeURIComponent(item.model) + "&source=eq." + encodeURIComponent(item.source) + "&limit=1");
+    if (!existing.ok) return json({ error: "Could not check the model library." }, 502);
+    const [found] = await existing.json();
+    if (found) return json({ model: found, alreadyInstalled: true });
+    const response = await dbRequest(env, "diva_ai_models", {
+      method: "POST", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ name: item.name, provider: item.provider, model: item.model, base_url: null, api_key_ciphertext: null, source: item.source, enabled: true, tasks: item.tasks, priority: 100 })
+    });
+    if (!response.ok) return json({ error: "Could not connect this saved provider. Confirm its existing Cloudflare Worker secret is configured." }, 502);
+    const [created] = await response.json();
+    await writeAudit(env, user.id, "ai_model.provider_connected", created.id, { provider: item.provider, source: item.source });
+    return json({ model: created, installed: true }, 201);
+  }
+  if (request.method === "POST" && url.pathname.endsWith("/install-openrouter-free")) {
+    let input;
+    try { input = await request.json(); } catch { return json({ error: "Invalid free-model request." }, 400); }
+    const modelId = String(input?.modelId || "");
+    if (!(modelId === "openrouter/free" || /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+:free$/.test(modelId))) return json({ error: "Choose a current free-variant model from OpenRouter." }, 400);
+    const catalogResponse = await fetch("https://openrouter.ai/api/v1/models", { signal: AbortSignal.timeout(15000) });
+    if (!catalogResponse.ok) return json({ error: "OpenRouter's free-model catalogue is temporarily unavailable." }, 502);
+    const catalogData = await catalogResponse.json();
+    const found = modelId === "openrouter/free" ? { id: modelId, name: "OpenRouter Free Models Router" } : (catalogData?.data || []).find(item => item.id === modelId && Number(item?.pricing?.prompt) === 0 && Number(item?.pricing?.completion) === 0);
+    if (!found) return json({ error: "That model is no longer listed as a free OpenRouter model." }, 404);
+    const existing = await dbRequest(env, "diva_ai_models?select=id,name,provider,model,enabled,tasks,priority,source&model=eq." + encodeURIComponent(modelId) + "&source=eq.openrouter_env&limit=1");
+    if (!existing.ok) return json({ error: "Could not check the model library." }, 502);
+    const [already] = await existing.json();
+    if (already) return json({ model: already, alreadyInstalled: true });
+    const response = await dbRequest(env, "diva_ai_models", {
+      method: "POST", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ name: found.name || modelId, provider: "OpenRouter", model: modelId, base_url: null, api_key_ciphertext: null, source: "openrouter_env", enabled: true, tasks: ["general","coding","research","learning","planning"], priority: 100 })
+    });
+    if (!response.ok) return json({ error: "Could not add this OpenRouter model." }, 502);
+    const [created] = await response.json();
+    await writeAudit(env, user.id, "ai_model.free_model_installed", created.id, { provider: "OpenRouter", model: modelId });
+    return json({ model: created, installed: true }, 201);
+  }
   if (request.method === "GET" && url.pathname.endsWith("/catalog")) {
     const response = await dbRequest(env, "diva_ai_models?select=model&source=eq.cloudflare_workers_ai");
     if (!response.ok) return json({ error: "Could not check installed models." }, 502);
     const installed = new Set((await response.json()).map(item => item.model));
-    return json({ models: builtInCatalog.map(item => ({ ...item, installed: installed.has(item.model) })) });
+    return json({ models: builtInCatalog.map(item => ({ ...item, installed: installed.has(item.model) || item.id === "gemma-4-26b" })) });
   }
   if (request.method === "POST" && url.pathname.endsWith("/install")) {
     let input;

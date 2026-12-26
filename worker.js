@@ -744,6 +744,56 @@ Your name is DivaLiskid AI.`
               providerFailure = error?.name === "TimeoutError" ? "The owner-selected model timed out." : "The owner-selected model is temporarily unavailable.";
             }
           }
+        } else if (selectedRuntimeModel.source === "gemini_env") {
+          if (!geminiKey) {
+            providerFailure = "Gemini is selected, but GEMINI_API_KEY is not configured on the main Cloudflare Worker.";
+          } else {
+            try {
+              const systemText = messagesForAI.filter(message => message.role === "system").map(message => message.content).join("\n\n");
+              const contents = messagesForAI.filter(message => message.role !== "system").map(message => ({
+                role: message.role === "assistant" ? "model" : "user",
+                parts: [{ text: message.content }]
+              }));
+              const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(selectedRuntimeModel.model) + ":generateContent", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+                body: JSON.stringify({ systemInstruction: { parts: [{ text: systemText }] }, contents, generationConfig: { maxOutputTokens: 4096 } }),
+                signal: AbortSignal.timeout(45000)
+              });
+              const data = await response.json().catch(() => ({}));
+              if (!response.ok) providerFailure = String(data?.error?.message || "Gemini rejected the request. Check free-tier eligibility and quotas.");
+              else {
+                replyText = (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\n").trim();
+                if (replyText) { engine = "DivaLiskid Core → Google Gemini API · Owner selected"; model = selectedRuntimeModel.model; }
+                else providerFailure = "Gemini returned an empty response.";
+              }
+            } catch (error) {
+              providerFailure = error?.name === "TimeoutError" ? "Gemini timed out." : "Gemini is temporarily unavailable.";
+            }
+          }
+        } else if (selectedRuntimeModel.source === "openrouter_env") {
+          if (!env.OPENROUTER_API_KEY) {
+            providerFailure = "OpenRouter is selected, but OPENROUTER_API_KEY is not configured on the main Cloudflare Worker.";
+          } else {
+            try {
+              const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                method: "POST",
+                headers: { Authorization: "Bearer " + env.OPENROUTER_API_KEY, "Content-Type": "application/json", "X-Title": "DivaLiskid AI" },
+                body: JSON.stringify({ model: selectedRuntimeModel.model, messages: messagesForAI, max_tokens: 4096 }),
+                signal: AbortSignal.timeout(45000)
+              });
+              const data = await response.json().catch(() => ({}));
+              if (!response.ok) providerFailure = String(data?.error?.message || "OpenRouter rejected the request. Check free-model availability and account limits.");
+              else {
+                const content = data?.choices?.[0]?.message?.content;
+                replyText = Array.isArray(content) ? content.map(part => typeof part === "string" ? part : String(part?.text || "")).join("\n").trim() : String(content || "").trim();
+                if (replyText) { engine = "DivaLiskid Core → OpenRouter · Owner selected"; model = data.model || selectedRuntimeModel.model; }
+                else providerFailure = "OpenRouter returned an empty response.";
+              }
+            } catch (error) {
+              providerFailure = error?.name === "TimeoutError" ? "OpenRouter timed out." : "OpenRouter is temporarily unavailable.";
+            }
+          }
         } else if (selectedRuntimeModel.source === "external") {
           try {
             const proxyResponse = await fetch("https://divaliskid-ai-admin.bellanisky85.workers.dev/api/runtime/chat", {
