@@ -73,7 +73,14 @@ async function writeAudit(env, userId, action, targetId, details = {}) {
   });
 }
 
-const allowedTasks = new Set(["general", "coding", "research", "image_creation", "video_creation", "audio_creation", "document_work", "learning", "planning"]);
+
+const builtInCatalog = [
+  { id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", provider: "Cloudflare Workers AI", model: "@cf/deepseek-ai/deepseek-v4.1-flash-1214", tasks: ["general","coding","research","planning"], category: "Reasoning", description: "Advanced reasoning and long-horizon agent workflows." },
+  { id: "glm-5.3", name: "GLM 5.3", provider: "Cloudflare Workers AI", model: "@cf/zai-org/glm-5.3", tasks: ["general","coding","research","planning"], category: "Coding", description: "Agentic coding, reasoning and structured tool workflows." },
+  { id: "qwen3.8-27b", name: "Qwen 3.8 27B", provider: "Cloudflare Workers AI", model: "@cf/qwen/qwen3.8-27b", tasks: ["general","coding","research","learning"], category: "Multimodal", description: "General assistant model with vision and multilingual capabilities." },
+  { id: "flux-2-klein-4b", name: "FLUX.2 Klein 4B", provider: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-2-klein-4b", tasks: ["image_creation"], category: "Image", description: "Fast image generation and editing model." }
+];
+\nconst allowedTasks = new Set(["general", "coding", "research", "image_creation", "video_creation", "audio_creation", "document_work", "learning", "planning"]);
 
 function validateModel(input, requireKey = true) {
   const name = String(input?.name || "").trim();
@@ -92,8 +99,32 @@ function validateModel(input, requireKey = true) {
 async function handleAiModels(request, env, user) {
   const url = new URL(request.url);
   const idMatch = url.pathname.match(/^\/api\/admin\/ai-models\/([0-9a-f-]{36})$/i);
+  if (request.method === "GET" && url.pathname.endsWith("/catalog")) {
+    const response = await dbRequest(env, "diva_ai_models?select=model&source=eq.cloudflare_workers_ai");
+    if (!response.ok) return json({ error: "Could not check installed models." }, 502);
+    const installed = new Set((await response.json()).map(item => item.model));
+    return json({ models: builtInCatalog.map(item => ({ ...item, installed: installed.has(item.model) })) });
+  }
+  if (request.method === "POST" && url.pathname.endsWith("/install")) {
+    let input;
+    try { input = await request.json(); } catch { return json({ error: "Invalid install request." }, 400); }
+    const item = builtInCatalog.find(model => model.id === input?.catalogId);
+    if (!item) return json({ error: "That model is not in the approved built-in catalogue." }, 404);
+    const existing = await dbRequest(env, "diva_ai_models?select=id,name,provider,model,base_url,enabled,tasks,priority,source&model=eq." + encodeURIComponent(item.model) + "&limit=1");
+    if (!existing.ok) return json({ error: "Could not check the model library." }, 502);
+    const [found] = await existing.json();
+    if (found) return json({ model: found, alreadyInstalled: true });
+    const response = await dbRequest(env, "diva_ai_models", {
+      method: "POST", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ name: item.name, provider: item.provider, model: item.model, base_url: null, api_key_ciphertext: null, source: "cloudflare_workers_ai", enabled: true, tasks: item.tasks, priority: 100 })
+    });
+    if (!response.ok) return json({ error: "Could not add this model. Apply the model-store database migration and retry." }, 502);
+    const [created] = await response.json();
+    await writeAudit(env, user.id, "ai_model.installed", created.id, { name: item.name, model: item.model, source: "cloudflare_workers_ai" });
+    return json({ model: created, installed: true }, 201);
+  }
   if (request.method === "GET" && !idMatch) {
-    const response = await dbRequest(env, "diva_ai_models?select=id,name,provider,model,base_url,enabled,tasks,priority,created_at,updated_at&order=priority.asc,created_at.asc");
+    const response = await dbRequest(env, "diva_ai_models?select=id,name,provider,model,base_url,enabled,tasks,priority,source,created_at,updated_at&order=priority.asc,created_at.asc");
     if (!response.ok) return json({ error: "Could not load the owner-managed model registry." }, 502);
     return json({ models: await response.json() });
   }
