@@ -127,7 +127,7 @@ Your name is DivaLiskid AI.`
         // Try the configured OpenAI model first. If it is unavailable, over budget,
         // or rate-limited, automatically fall back to the free OpenRouter router.
         if (openAIKey && openAIModel) {
-          aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+          aiResponse = await fetch("https://api.openai.com/v1/responses", {
             method: "POST",
             headers: {
               Authorization: `Bearer ${openAIKey}`,
@@ -135,8 +135,11 @@ Your name is DivaLiskid AI.`
             },
             body: JSON.stringify({
               model: openAIModel,
-              messages: messagesForAI.map((message) => message.role === "system" ? { ...message, role: "developer" } : message),
-              max_completion_tokens: 16384
+              input: messagesForAI.map((message) => ({
+                role: message.role === "system" ? "developer" : message.role,
+                content: [{ type: "input_text", text: message.content }]
+              })),
+              max_output_tokens: 16384
             })
           });
           if (aiResponse.ok) {
@@ -170,8 +173,14 @@ Your name is DivaLiskid AI.`
         }
 
         const result = await aiResponse.json();
+        const openAIText = typeof result.output_text === "string"
+          ? result.output_text
+          : (result.output || []).flatMap(item => item.content || []).filter(item => item.type === "output_text").map(item => item.text || "").join("\\n");
+        const replyText = selectedEngine === "OpenAI API"
+          ? openAIText
+          : result.choices?.[0]?.message?.content;
         return Response.json({
-          reply: result.choices?.[0]?.message?.content || "No response received.",
+          reply: replyText || "No response received.",
           engine: selectedEngine,
           model: result.model || selectedModel,
           fallbackUsed: selectedEngine !== "OpenAI API" && Boolean(openAIKey && openAIModel)
