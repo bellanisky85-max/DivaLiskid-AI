@@ -14,3 +14,7 @@ VITE_SUPABASE_ANON_KEY = "sb_publishable_UV9Jylh9-zNuLaEs3oLydw_JrRfJuWK"
 
 [ai]
 binding = "AI"
+
+[[services]]
+binding = "ADMIN_RUNTIME"
+service = "divaliskid-ai-admin"
