@@ -680,82 +680,77 @@ Your name is DivaLiskid AI.`
         // First try the task-selected OpenRouter free model when configured.
         if (openRouterKey && !geminiTestRequested) {
           const requestHeaders = {
-            Authorization: `Bearer ${openRouterKey}`,
+            Authorization: "Bearer " + openRouterKey,
             "Content-Type": "application/json",
             "X-Title": "DivaLiskid AI"
           };
-          let aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-            method: "POST",
-            headers: requestHeaders,
-            body: JSON.stringify({
-              model: selectedModel,
-              messages: messagesForAI,
-              max_tokens: 16384
-            }),
-            signal: AbortSignal.timeout(45000)
-          });
-
-          // A failed specialist request may retry through OpenRouter's free-only router.
-          if (!aiResponse.ok && selectedModel !== "openrouter/free") {
-            aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          try {
+            let aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
               method: "POST",
               headers: requestHeaders,
-              body: JSON.stringify({
-                model: "openrouter/free",
-                messages: messagesForAI,
-                max_tokens: 16384
-              }),
-              signal: AbortSignal.timeout(45000)
+              body: JSON.stringify({ model: selectedModel, messages: messagesForAI, max_tokens: 8192 }),
+              signal: AbortSignal.timeout(30000)
             });
-            fallbackUsed = true;
-          }
-
-          if (aiResponse.ok) {
-            const result = await aiResponse.json();
-            const messageContent = result.choices?.[0]?.message?.content;
-            replyText = Array.isArray(messageContent)
-              ? messageContent.map(part => typeof part === "string" ? part : (part.text || "")).join("\n")
-              : (messageContent || "");
-            engine = `DivaLiskid Core → OpenRouter Free Router · ${routeLabel}`;
-            model = result.model || selectedModel;
-          } else {
-            providerFailure = `OpenRouter returned HTTP ${aiResponse.status}`;
+            if (!aiResponse.ok && selectedModel !== "openrouter/free") {
+              aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                method: "POST",
+                headers: requestHeaders,
+                body: JSON.stringify({ model: "openrouter/free", messages: messagesForAI, max_tokens: 8192 }),
+                signal: AbortSignal.timeout(30000)
+              });
+              fallbackUsed = true;
+            }
+            if (aiResponse.ok) {
+              const result = await aiResponse.json();
+              const messageContent = result.choices?.[0]?.message?.content;
+              replyText = Array.isArray(messageContent)
+                ? messageContent.map(part => typeof part === "string" ? part : (part.text || "")).join("\n")
+                : (messageContent || "");
+              engine = "DivaLiskid Core → OpenRouter Free Router · " + routeLabel;
+              model = result.model || selectedModel;
+            } else {
+              providerFailure = "OpenRouter returned HTTP " + aiResponse.status;
+            }
+          } catch (error) {
+            providerFailure = error?.name === "TimeoutError"
+              ? "OpenRouter timed out; trying the Gemini free-tier fallback."
+              : "OpenRouter request failed; trying the Gemini free-tier fallback.";
           }
         }
 
-        // Gemini Developer API is the free-provider fallback. The API key stays server-side.
+        // A timeout or network error from OpenRouter must not skip Gemini fallback.
         if (!replyText && geminiKey) {
-          const geminiContents = safeMessages.map(message => ({
-            role: message.role === "assistant" ? "model" : "user",
-            parts: [{ text: message.content }]
-          }));
-          const geminiResponse = await fetch(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": geminiKey
-              },
-              body: JSON.stringify({
-                systemInstruction: { parts: [{ text: systemMessage.content }] },
-                contents: geminiContents,
-                generationConfig: { maxOutputTokens: 8192 }
-              }),
-              signal: AbortSignal.timeout(45000)
+          try {
+            const geminiContents = safeMessages.map(message => ({
+              role: message.role === "assistant" ? "model" : "user",
+              parts: [{ text: message.content }]
+            }));
+            const geminiResponse = await fetch(
+              "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: systemMessage.content }] },
+                  contents: geminiContents,
+                  generationConfig: { maxOutputTokens: 4096 }
+                }),
+                signal: AbortSignal.timeout(30000)
+              }
+            );
+            if (geminiResponse.ok) {
+              const result = await geminiResponse.json();
+              replyText = (result.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\n").trim();
+              engine = "DivaLiskid Core → Google Gemini API · Free tier";
+              model = "gemini-3.5-flash-lite";
+              fallbackUsed = Boolean(openRouterKey);
+            } else {
+              providerFailure = "Gemini returned HTTP " + geminiResponse.status;
             }
-          );
-          if (geminiResponse.ok) {
-            const result = await geminiResponse.json();
-            replyText = (result.candidates?.[0]?.content?.parts || [])
-              .map(part => part.text || "")
-              .join("\n")
-              .trim();
-            engine = "DivaLiskid Core → Google Gemini API · Free tier";
-            model = "gemini-3.5-flash-lite";
-            fallbackUsed = Boolean(openRouterKey);
-          } else {
-            providerFailure = `Gemini returned HTTP ${geminiResponse.status}`;
+          } catch (error) {
+            providerFailure = error?.name === "TimeoutError"
+              ? "Gemini also timed out. Please try again in a moment."
+              : "Gemini fallback request failed.";
           }
         }
 

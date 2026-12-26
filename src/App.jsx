@@ -219,9 +219,18 @@ function App() {
       : "\n\n[Attached file saved privately: " + file.name + ". This file type is stored but its contents are not readable by the AI yet.]").join("").slice(0, 6000);
     const userContent = (text || "Please see my attached file(s).") + context;
     const next = [...messages, { role: "user", content: userContent }];
-    setMessages(next); setMessage(""); if (messageInputRef.current) messageInputRef.current.style.height = "24px"; setPendingFiles([]); setError(""); setLoading(true);
+    setMessages(next);
+    setMessage("");
+    if (messageInputRef.current) messageInputRef.current.style.height = "24px";
+    setPendingFiles([]);
+    setError("");
+    setLoading(true);
+
+    // Save history in parallel: a slow database write must not block the first AI reply.
     let activeConversationId = conversationId;
-    if (supabase && session?.user?.id) {
+    let historyFailed = false;
+    const historyPromise = (async () => {
+      if (!supabase || !session?.user?.id) return activeConversationId;
       try {
         if (!activeConversationId) {
           const created = await createConversation(session.user.id, text || "Attached files");
@@ -232,26 +241,39 @@ function App() {
           }
         }
         if (activeConversationId) await appendConversationMessage(activeConversationId, session.user.id, "user", userContent);
-      } catch (historyError) {
-        setError("Your message can still be sent, but cloud chat history is not ready. Apply the Supabase database migration to enable saved chats.");
+        return activeConversationId;
+      } catch {
+        historyFailed = true;
+        return activeConversationId;
       }
-    }
+    })();
+
     try {
-      const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ messages: next }) });
-      const body = await response.text(); let result;
-      try { result = JSON.parse(body); } catch { throw new Error("The AI server returned an invalid response. Please try again."); }
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ messages: next }),
+        signal: AbortSignal.timeout(70000)
+      });
+      const body = await response.text();
+      let result;
+      try { result = JSON.parse(body); }
+      catch { throw new Error("The AI server returned an invalid response. Please try again."); }
       if (!response.ok) throw new Error(result.error || "The AI service is unavailable.");
       if (!result.reply) throw new Error("The AI server did not return a reply.");
+
+      // Render the answer immediately, without waiting for cloud history.
       setMessages([...next, { role: "assistant", content: result.reply, engine: result.engine || "Engine not reported", model: result.model || "" }]);
       if (voiceChatOpen) { setVoiceCaption(result.reply); setVoiceStatus("DivaLiskid AI is speaking…"); }
+
+      activeConversationId = await historyPromise;
       if (activeConversationId && session?.user?.id) {
         try {
           await appendConversationMessage(activeConversationId, session.user.id, "assistant", result.reply);
           setConversations(items => items.map(item => item.id === activeConversationId ? { ...item, updated_at: new Date().toISOString() } : item).sort((a,b) => new Date(b.updated_at) - new Date(a.updated_at)));
-        } catch {
-          setError("The reply arrived, but it could not be added to saved chat history yet.");
-        }
+        } catch { historyFailed = true; }
       }
+      if (historyFailed) setError("Your reply arrived, but cloud chat history could not be saved. You can continue chatting.");
       if ((voiceOpen || voiceChatOpen) && window.speechSynthesis) {
         const utterance = new SpeechSynthesisUtterance(result.reply);
         utterance.rate = Math.max(0.7, Math.min(1.3, Number(design.voiceSpeed || 1) * (design.voicePersonality === "energetic" ? 1.12 : design.voicePersonality === "calm" ? 0.88 : design.voicePersonality === "professional" ? 0.96 : 1)));
@@ -263,10 +285,15 @@ function App() {
         if (voiceChatOpen) utterance.onend = () => { if (voiceChatActive) startVoice(); };
         window.speechSynthesis.speak(utterance);
       }
-    } catch (err) { setError(err.message || "Unable to connect. Please try again."); }
-    finally { setLoading(false); }
+    } catch (err) {
+      setError(err.name === "TimeoutError"
+        ? "DivaLiskid AI is taking too long to respond. Please try again shortly."
+        : (err.message || "Unable to connect. Please try again."));
+      await historyPromise;
+    } finally {
+      setLoading(false);
+    }
   }
-
   function startVoice() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) { setVoiceStatus("Voice input is not supported in this browser. Try Chrome on Android."); return; }
