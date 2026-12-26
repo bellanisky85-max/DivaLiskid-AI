@@ -135,8 +135,8 @@ Your name is DivaLiskid AI.`
             },
             body: JSON.stringify({
               model: openAIModel,
-              messages: messagesForAI,
-              max_tokens: 16384
+              messages: messagesForAI.map((message) => message.role === "system" ? { ...message, role: "developer" } : message),
+              max_completion_tokens: 16384
             })
           });
           if (aiResponse.ok) {
