@@ -35,6 +35,16 @@ async function encryptSecret(secret, passphrase) {
   return toBase64(packed);
 }
 
+async function decryptSecret(value, passphrase) {
+  const packed = Uint8Array.from(atob(value || ""), char => char.charCodeAt(0));
+  if (packed.length <= 12) throw new Error("Stored provider credential is invalid.");
+  const iv = packed.slice(0, 12), ciphertext = packed.slice(12);
+  const material = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(passphrase));
+  const key = await crypto.subtle.importKey("raw", material, "AES-GCM", false, ["decrypt"]);
+  const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+  return new TextDecoder().decode(plaintext);
+}
+
 async function requireAdmin(request, env) {
   const auth = request.headers.get("Authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -50,6 +60,19 @@ async function requireAdmin(request, env) {
   const user = await response.json();
   if (user?.app_metadata?.role !== "admin") return { error: json({ error: "Only an authorized DivaLiskid administrator can manage AI models." }, 403) };
   return { user };
+}
+
+async function requireSignedInUser(request, env) {
+  const auth = request.headers.get("Authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!token) return { error: json({ error: "Please sign in first." }, 401) };
+  if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY || !env.SUPABASE_SERVICE_ROLE_KEY) return { error: json({ error: "Runtime model configuration is not available." }, 503) };
+  const response = await fetch(env.VITE_SUPABASE_URL + "/auth/v1/user", {
+    headers: { apikey: env.VITE_SUPABASE_ANON_KEY, Authorization: "Bearer " + token },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) return { error: json({ error: "Your session is invalid. Please sign in again." }, 401) };
+  return { user: await response.json() };
 }
 
 async function dbRequest(env, path, options = {}) {
@@ -96,9 +119,102 @@ function validateModel(input, requireKey = true) {
   return { value: { name, provider, model, baseUrl, apiKey, tasks, enabled: Boolean(input?.enabled), priority: Math.max(1, Math.min(10000, Number.parseInt(input?.priority, 10) || 100)) } };
 }
 
+
+async function readSelectedModel(env) {
+  const settingResponse = await dbRequest(env, "diva_ai_runtime_settings?select=selected_model_id&singleton=eq.true&limit=1");
+  if (!settingResponse.ok) {
+    // Until the owner applies the new migration, preserve the first-party native default.
+    if (settingResponse.status === 404) return null;
+    throw new Error("Could not read runtime model settings.");
+  }
+  const [settings] = await settingResponse.json();
+  if (!settings?.selected_model_id) return null;
+  const modelResponse = await dbRequest(env, "diva_ai_models?select=id,name,provider,model,base_url,api_key_ciphertext,enabled,tasks,priority,source&id=eq." + encodeURIComponent(settings.selected_model_id) + "&limit=1");
+  if (!modelResponse.ok) throw new Error("Could not read the selected model.");
+  const [model] = await modelResponse.json();
+  return model?.enabled ? model : null;
+}
+
+async function handleRuntime(request, env) {
+  const url = new URL(request.url);
+  const selected = await readSelectedModel(env);
+  if (request.method === "GET" && url.pathname === "/api/runtime/model") {
+    if (!selected) return json({ model: null });
+    const { api_key_ciphertext, base_url, ...safe } = selected;
+    return json({ model: safe });
+  }
+  if (request.method === "POST" && url.pathname === "/api/runtime/chat") {
+    if (!selected || selected.source !== "external") return json({ error: "No enabled owner-selected external model is active." }, 409);
+    const raw = await request.text();
+    if (raw.length > 100000) return json({ error: "The chat request is too large." }, 413);
+    let input;
+    try { input = JSON.parse(raw); } catch { return json({ error: "Invalid chat request." }, 400); }
+    if (!Array.isArray(input?.messages) || !input.messages.length || input.messages.length > 80) return json({ error: "Provide a valid conversation." }, 400);
+    const messages = [];
+    let total = 0;
+    for (const item of input.messages) {
+      const role = ["system", "user", "assistant"].includes(item?.role) ? item.role : "user";
+      const content = String(item?.content || "");
+      total += content.length;
+      if (!content.trim() || content.length > 12000 || total > 100000) return json({ error: "A conversation message is invalid or too long." }, 413);
+      messages.push({ role, content });
+    }
+    if (!selected.base_url || !selected.api_key_ciphertext || !env.DIVA_CONFIG_ENCRYPTION_KEY) return json({ error: "The selected external model is missing its endpoint or encrypted credential configuration." }, 503);
+    const apiKey = await decryptSecret(selected.api_key_ciphertext, env.DIVA_CONFIG_ENCRYPTION_KEY);
+    let base = selected.base_url;
+    while (base.endsWith("/")) base = base.slice(0, -1);
+    const endpoint = base.endsWith("/chat/completions") ? base : base + "/chat/completions";
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json", "X-Title": "DivaLiskid AI" },
+      body: JSON.stringify({ model: selected.model, messages, max_tokens: 4096 }),
+      signal: AbortSignal.timeout(40000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return json({ error: String(data?.error?.message || data?.error || "The selected provider rejected the request.").slice(0, 300) }, 502);
+    const content = data?.choices?.[0]?.message?.content;
+    const reply = Array.isArray(content) ? content.map(part => typeof part === "string" ? part : String(part?.text || "")).join("\n").trim() : String(content || "").trim();
+    if (!reply) return json({ error: "The selected provider returned an empty response." }, 502);
+    return json({ reply, engine: "DivaLiskid Core → " + selected.provider + " · Owner selected", model: data.model || selected.model });
+  }
+  return json({ error: "Not found." }, 404);
+}
+
 async function handleAiModels(request, env, user) {
   const url = new URL(request.url);
   const idMatch = url.pathname.match(/^\/api\/admin\/ai-models\/([0-9a-f-]{36})$/i);
+  if (url.pathname === "/api/admin/ai-models/selection" && request.method === "GET") {
+    const selected = await readSelectedModel(env);
+    return json({ selectedModelId: selected?.id || null, model: selected ? { id: selected.id, name: selected.name, provider: selected.provider, model: selected.model, source: selected.source } : null });
+  }
+  if (url.pathname === "/api/admin/ai-models/selection" && request.method === "PUT") {
+    const raw = await request.text();
+    if (raw.length > 2000) return json({ error: "Selection request is too large." }, 413);
+    let input;
+    try { input = JSON.parse(raw); } catch { return json({ error: "Invalid selection request." }, 400); }
+    const modelId = input?.modelId === null || input?.modelId === "diva-native" ? null : String(input?.modelId || "");
+    if (modelId && !/^[0-9a-f-]{36}$/i.test(modelId)) return json({ error: "Choose a valid model from the registry." }, 400);
+    if (modelId) {
+      const check = await dbRequest(env, "diva_ai_models?select=id,name,enabled&id=eq." + encodeURIComponent(modelId) + "&limit=1");
+      if (!check.ok) return json({ error: "Could not verify the selected model." }, 502);
+      const [item] = await check.json();
+      if (!item || !item.enabled) return json({ error: "Only an enabled optional model can be selected." }, 400);
+      const taskCheck = await dbRequest(env, "diva_ai_models?select=tasks&id=eq." + encodeURIComponent(modelId) + "&limit=1");
+      if (!taskCheck.ok) return json({ error: "Could not verify the selected model's task capabilities." }, 502);
+      const [taskModel] = await taskCheck.json();
+      const chatTasks = ["general", "coding", "research", "learning", "planning"];
+      if (Array.isArray(taskModel?.tasks) && taskModel.tasks.length && !taskModel.tasks.some(task => chatTasks.includes(task))) {
+        return json({ error: "This model is configured for media tasks, not text chat. Choose a chat-capable model instead." }, 400);
+      }
+    }
+    const update = await dbRequest(env, "diva_ai_runtime_settings?singleton=eq.true", {
+      method: "PATCH", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ selected_model_id: modelId, updated_by: user.id })
+    });
+    if (!update.ok) return json({ error: "Could not save model selection. Apply the runtime-selection migration in Supabase first." }, 502);
+    await writeAudit(env, user.id, "ai_model.selection_changed", modelId, { selected_model_id: modelId });
+    return json({ selectedModelId: modelId });
+  }
   if (request.method === "GET" && url.pathname.endsWith("/catalog")) {
     const response = await dbRequest(env, "diva_ai_models?select=model&source=eq.cloudflare_workers_ai");
     if (!response.ok) return json({ error: "Could not check installed models." }, 502);
@@ -149,6 +265,18 @@ async function handleAiModels(request, env, user) {
     return json({ model: safe }, 201);
   }
   if (idMatch && request.method === "PATCH") {
+    const currentSelection = await dbRequest(env, "diva_ai_runtime_settings?select=selected_model_id&singleton=eq.true&limit=1");
+    if (currentSelection.ok) {
+      const [setting] = await currentSelection.json();
+      if (setting?.selected_model_id === idMatch[1]) {
+        const preview = await request.clone().json().catch(() => ({}));
+        if (preview.enabled === false) return json({ error: "This model is currently selected for chat. Switch back to DivaLiskid Model Engine before disabling it." }, 409);
+        const chatTasks = ["general", "coding", "research", "learning", "planning"];
+        if (Array.isArray(preview.tasks) && preview.tasks.length && !preview.tasks.some(task => chatTasks.includes(task))) {
+          return json({ error: "This model is currently selected for chat. Keep at least one text-chat task enabled or switch to DivaLiskid Model Engine first." }, 409);
+        }
+      }
+    }
     const raw = await request.text();
     if (raw.length > 16000) return json({ error: "The model update is too large." }, 413);
     let input;
@@ -183,6 +311,11 @@ async function handleAiModels(request, env, user) {
     return json({ model: safe });
   }
   if (idMatch && request.method === "DELETE") {
+    const currentSelection = await dbRequest(env, "diva_ai_runtime_settings?select=selected_model_id&singleton=eq.true&limit=1");
+    if (currentSelection.ok) {
+      const [setting] = await currentSelection.json();
+      if (setting?.selected_model_id === idMatch[1]) return json({ error: "This model is currently selected for chat. Switch back to DivaLiskid Model Engine before removing it." }, 409);
+    }
     const response = await dbRequest(env, "diva_ai_models?id=eq." + idMatch[1], { method: "DELETE", headers: { Prefer: "return=representation" } });
     if (!response.ok) return json({ error: "Could not remove this model." }, 502);
     const [deleted] = await response.json();
@@ -196,6 +329,12 @@ async function handleAiModels(request, env, user) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/runtime/")) {
+      const auth = await requireSignedInUser(request, env);
+      if (auth.error) return auth.error;
+      try { return await handleRuntime(request, env); }
+      catch { return json({ error: "The selected runtime model could not be loaded or executed." }, 500); }
+    }
     if (url.pathname.startsWith("/api/")) {
       if (!url.pathname.startsWith("/api/admin/ai-models")) return json({ error: "Not found." }, 404);
       const auth = await requireAdmin(request, env);
