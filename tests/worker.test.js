@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyDivaTask, selectSelfImprovementFiles, applyDivaUnifiedDiff } from "../worker.js";
+import { classifyDivaTask, selectSelfImprovementFiles, applyDivaUnifiedDiff, isValidDivaRepositoryName } from "../worker.js";
 
 test("Diva Core classifies coding work", () => {
   assert.equal(classifyDivaTask("Please debug this React API bug"), "coding");
@@ -62,4 +62,12 @@ test("self-improvement diff rejects stale context and unapproved paths", () => {
   assert.throws(() => applyDivaUnifiedDiff(source, stale, new Set(["worker.js"])), /mismatch/);
   const unsafe = ["--- a/private.env", "+++ b/private.env", "@@ -1 +1 @@", "-secret", "+changed"].join("\n");
   assert.throws(() => applyDivaUnifiedDiff(source, unsafe, new Set(["worker.js"])), /Unsupported path/);
+});
+
+test("GitHub repository names must be owner/repository slugs", () => {
+  assert.equal(isValidDivaRepositoryName("bellanisky85-max/DivaLiskid-AI"), true);
+  assert.equal(isValidDivaRepositoryName("owner/repo.name"), true);
+  assert.equal(isValidDivaRepositoryName("https://github.com/owner/repo"), false);
+  assert.equal(isValidDivaRepositoryName("../other/repo"), false);
+  assert.equal(isValidDivaRepositoryName("owner"), false);
 });
