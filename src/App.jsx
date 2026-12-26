@@ -381,8 +381,7 @@ function App() {
   return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111", "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed", "--diva-font-size": "15px", "--diva-overlay-color": "124,58,237", "--diva-overlay-opacity": "0.35", "--diva-send-color": "#7c3aed"}}>
     {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)} />}
     <aside data-sidebar-style={design.sidebar} className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
-      <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Home" title="AI Chat"><span aria-hidden="true">⌂</span><span>AI Chat</span></button></div>
-      <button className="new-chat" onClick={startNewChat}>＋ <span>New chat</span></button>
+      <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Home" title="Home"><span aria-hidden="true">⌂</span></button></div>
       <div className={historyExpanded ? "sidebar-history expanded" : "sidebar-history"}>
         <button className="history-toggle" type="button" onClick={() => setHistoryExpanded(open => !open)} aria-expanded={historyExpanded}>
           <span>Recent Chats</span><span className="history-count">{conversations.length}</span><span className="history-chevron" aria-hidden="true">{historyExpanded ? "⌃" : "⌄"}</span>
@@ -414,7 +413,7 @@ function App() {
 
         {page === "AI Chat" && <section className={"chat-workspace chat-width-" + design.chatWidth + " chat-bg-" + design.chatBackground + " chat-bubble-" + design.bubbleStyle}>
           <div className="messages">
-            {messages.length === 0 && <div className="welcome-prompt"><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p><div className="suggestion-row"><button onClick={() => setMessage("Help me research this topic: ")}>⌕ Research a topic</button><button onClick={() => setMessage("Help me write some code for: ")}>⌘ Write code</button></div></div>}
+            {messages.length === 0 && <div className="welcome-prompt"><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p></div>}
             {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p>{item.role === "assistant" && item.engine && <><small className="engine-label">Engine: {item.engine}{item.model ? " · " + item.model : ""}</small></>}</div></div>)}
             {loading && messages[messages.length - 1]?.role !== "assistant" && <div className="thinking"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking…</span></div>}<div ref={messageEndRef}/>
           </div>
