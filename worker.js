@@ -60,19 +60,13 @@ async function inspectDivaRepository(request, env) {
   if (user?.app_metadata?.role !== "admin") {
     return Response.json({ error: "Repository inspection is restricted to an authorized DivaLiskid administrator." }, { status: 403 });
   }
-  if (!env.GITHUB_TOKEN) {
-    return Response.json({
-      error: "GitHub repository access is not connected yet. Add a read-only GitHub token as the GITHUB_TOKEN Cloudflare runtime secret, then try again. Grant only Contents: read and Metadata: read access to the DivaLiskid-AI repository."
-    }, { status: 503 });
-  }
-
   const repository = String(env.GITHUB_REPOSITORY || "bellanisky85-max/DivaLiskid-AI");
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
     return Response.json({ error: "The configured repository name is invalid." }, { status: 500 });
   }
   const branch = String(env.GITHUB_BRANCH || "main");
   const githubHeaders = {
-    Authorization: "Bearer " + env.GITHUB_TOKEN,
+    ...(env.GITHUB_TOKEN ? { Authorization: "Bearer " + env.GITHUB_TOKEN } : {}),
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28"
   };
