@@ -157,7 +157,8 @@ async function handleRuntime(request, env) {
     }
     if (!selected.base_url || !selected.api_key_ciphertext || !env.DIVA_CONFIG_ENCRYPTION_KEY) return json({ error: "The selected external model is missing its endpoint or encrypted credential configuration." }, 503);
     const apiKey = await decryptSecret(selected.api_key_ciphertext, env.DIVA_CONFIG_ENCRYPTION_KEY);
-    const base = selected.base_url.replace(/\/+$/, "");
+    let base = selected.base_url;
+    while (base.endsWith("/")) base = base.slice(0, -1);
     const endpoint = base.endsWith("/chat/completions") ? base : base + "/chat/completions";
     const response = await fetch(endpoint, {
       method: "POST",
