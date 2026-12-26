@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyDivaTask, selectSelfImprovementFiles } from "../worker.js";
+import { classifyDivaTask, selectSelfImprovementFiles, applyDivaUnifiedDiff } from "../worker.js";
 
 test("Diva Core classifies coding work", () => {
   assert.equal(classifyDivaTask("Please debug this React API bug"), "coding");
@@ -38,4 +38,28 @@ test("repository inspection ignores unexpected paths and malformed tree data", (
     { path: "src/unknown.jsx", type: "blob" }
   ]), []);
   assert.deepEqual(selectSelfImprovementFiles(null), []);
+});
+
+
+test("self-improvement diff applies only when context matches exactly", () => {
+  const source = new Map([["worker.js", "line one\nold line\nline three\n"]]);
+  const patch = [
+    "--- a/worker.js",
+    "+++ b/worker.js",
+    "@@ -1,3 +1,3 @@",
+    " line one",
+    "-old line",
+    "+new line",
+    " line three"
+  ].join("\n");
+  const changed = applyDivaUnifiedDiff(source, patch, new Set(["worker.js"]));
+  assert.equal(changed[0].content, "line one\nnew line\nline three\n");
+});
+
+test("self-improvement diff rejects stale context and unapproved paths", () => {
+  const source = new Map([["worker.js", "actual source\n"]]);
+  const stale = ["--- a/worker.js", "+++ b/worker.js", "@@ -1 +1 @@", "-different source", "+replacement"].join("\n");
+  assert.throws(() => applyDivaUnifiedDiff(source, stale, new Set(["worker.js"])), /mismatch/);
+  const unsafe = ["--- a/private.env", "+++ b/private.env", "@@ -1 +1 @@", "-secret", "+changed"].join("\n");
+  assert.throws(() => applyDivaUnifiedDiff(source, unsafe, new Set(["worker.js"])), /Unsupported path/);
 });

@@ -3,6 +3,7 @@ import { supabase } from "./supabase.js";
 
 const API_PATH = "/api/self-improvement/inspect";
 const PROPOSAL_PATH = "/api/self-improvement/proposal";
+const APPLY_PATH = "/api/self-improvement/apply";
 
 export default function SelfImprovementWorkspace() {
   const [loading, setLoading] = useState(false);
@@ -14,6 +15,8 @@ export default function SelfImprovementWorkspace() {
   const [status, setStatus] = useState("");
   const [task, setTask] = useState("");
   const [proposalLoading, setProposalLoading] = useState(false);
+  const [applyLoading, setApplyLoading] = useState(false);
+  const [applyResult, setApplyResult] = useState(null);
   const [proposal, setProposal] = useState(null);
 
   async function accessToken() {
@@ -53,6 +56,29 @@ export default function SelfImprovementWorkspace() {
     finally { setProposalLoading(false); }
   }
 
+
+  async function applyReviewedProposal() {
+    if (!proposal || !proposal.patch || applyLoading) return;
+    const accepted = window.confirm("Apply this proposal to a separate GitHub branch and open a draft pull request? The live app will not change or deploy.");
+    if (!accepted) return;
+    setApplyLoading(true); setError(""); setApplyResult(null); setStatus("Applying the reviewed diff to an isolated branch…");
+    try {
+      const token = await accessToken();
+      const response = await fetch(APPLY_PATH, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ action: "apply-reviewed-proposal", patch: proposal.patch, baseCommit: proposal.baseCommit, summary: proposal.summary })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "The proposal could not be applied.");
+      setApplyResult(result);
+      setStatus("Draft pull request created. Production has not been changed or deployed.");
+    } catch (err) {
+      setError(err.message || "Unable to apply the proposal.");
+      setStatus("");
+    } finally { setApplyLoading(false); }
+  }
+
   return <div className="self-improve">
     <div className="self-improve-intro">
       <div className="self-improve-kicker">DIVA SELF-IMPROVEMENT ENGINE</div>
@@ -68,6 +94,9 @@ export default function SelfImprovementWorkspace() {
       <label className="self-improve-task-label" htmlFor="diva-improve-task">Describe the feature or fix</label>
       <textarea id="diva-improve-task" className="self-improve-task" value={task} onChange={event => setTask(event.target.value)} maxLength={2000} placeholder="Example: Improve the self-improvement workspace so I can review proposed changes clearly on my phone." />
       <button className="self-improve-run" onClick={generateProposal} disabled={proposalLoading || loading || task.trim().length < 12}>{proposalLoading ? "Preparing proposal…" : "Generate code proposal"}</button>
+
+      {proposal && proposal.patch && <button className="self-improve-run" onClick={applyReviewedProposal} disabled={applyLoading || proposalLoading || loading}>{applyLoading ? "Creating isolated branch…" : "Apply reviewed proposal & open draft PR"}</button>}
+      {applyResult && <div className="self-improve-boundary" role="status"><strong>Draft PR #{applyResult.pullRequest.number} created.</strong> Branch: <code>{applyResult.branch}</code>. Production remains unchanged and no deployment has occurred. <a href={applyResult.pullRequest.url} target="_blank" rel="noreferrer">Review draft pull request</a></div>}
       {proposal && <div className="self-improve-proposal">
         <div className="self-improve-report-head"><div><span>REVIEW BEFORE APPROVAL</span><h3>Proposed change</h3></div><span className="self-improve-readonly">{proposal.risk} risk</span></div>
         <p className="self-improve-report-body">{proposal.summary}</p>
