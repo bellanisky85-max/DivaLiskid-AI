@@ -9,6 +9,7 @@ binding = "ASSETS"
 
 [vars]
 VITE_SUPABASE_URL = "https://ftyqrdsspyxjcxnncywx.supabase.co"
+DIVA_NATIVE_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 VITE_SUPABASE_ANON_KEY = "sb_publishable_UV9Jylh9-zNuLaEs3oLydw_JrRfJuWK"
 
 [ai]
