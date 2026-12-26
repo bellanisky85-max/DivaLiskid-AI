@@ -86,7 +86,7 @@ async function getDivaSelfImprovementChecks(request, env, body = {}) {
   const user = await userResponse.json();
   if (user?.app_metadata?.role !== "admin") return Response.json({ error: "Automated check results are restricted to an authorized DivaLiskid administrator." }, { status: 403 });
   const branch = typeof body.branch === "string" ? body.branch.trim() : "";
-  if (!/^diva\\/self-improvement-[a-f0-9-]{8,64}$/i.test(branch)) return Response.json({ error: "Only Diva Self-Improvement isolated branches can be checked." }, { status: 400 });
+  if (!/^diva\/self-improvement-[a-f0-9-]{8,64}$/i.test(branch)) return Response.json({ error: "Only Diva Self-Improvement isolated branches can be checked." }, { status: 400 });
   const resolved = await resolveDivaRepository(body.repository, env);
   if (resolved.error) return resolved.error;
   const response = await fetch(resolved.api + "/commits/" + encodeURIComponent(branch) + "/check-runs?per_page=100", {
