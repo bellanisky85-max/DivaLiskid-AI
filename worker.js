@@ -32,16 +32,27 @@ function divaTaskGuidance(task) {
 
 
 export function selectSelfImprovementFiles(tree) {
+  const entries = (Array.isArray(tree) ? tree : [])
+    .filter(item => item && item.type === "blob" && typeof item.path === "string");
+  const available = new Set(entries.map(item => item.path));
   const preferred = [
-    "package.json", "worker.js", "src/App.jsx", "src/FeatureSuite.jsx",
+    "README.md", "package.json", "worker.js", "src/App.jsx", "src/FeatureSuite.jsx",
     "src/SelfImprovementWorkspace.jsx", "src/VideoStudio.jsx", "src/cloudData.js",
+    "src/main.jsx", "src/main.tsx", "src/index.js", "src/index.ts",
+    "index.html", "app.jsx", "app.js", "main.py", "app.py",
+    "requirements.txt", "pyproject.toml", "Cargo.toml", "go.mod",
     "wrangler.toml", ".github/workflows/web-build.yml",
     ".github/workflows/cloudflare-deploy.yml"
   ];
-  const available = new Set((Array.isArray(tree) ? tree : [])
-    .filter(item => item && item.type === "blob" && typeof item.path === "string")
-    .map(item => item.path));
-  return preferred.filter(path => available.has(path)).slice(0, 10);
+  const preferredPaths = preferred.filter(path => available.has(path));
+  const blocked = /(^|\/)(node_modules|vendor|dist|build|coverage|\.git|\.next|\.cache)(\/|$)|(^|\/)\.env|secret|credential|private[-_]?key|\.lock$/i;
+  const supported = /\.(?:js|jsx|ts|tsx|py|html|css|md|json|go|rs|java|kt|sql|toml|yaml|yml)$/i;
+  const discovered = entries
+    .filter(item => !blocked.test(item.path) && supported.test(item.path) && item.path.split("/").length <= 4 && (item.size == null || item.size <= 200000))
+    .map(item => item.path)
+    .filter(path => !preferredPaths.includes(path))
+    .sort((a,b) => a.localeCompare(b));
+  return [...preferredPaths, ...discovered].slice(0, 10);
 }
 
 
@@ -243,9 +254,7 @@ async function generateDivaPatch(request, env, body) {
   const commitResponse = await fetch(api + "/commits/" + encodeURIComponent(branch), { headers: gh, signal: AbortSignal.timeout(15000) });
   if (!commitResponse.ok) return Response.json({ error: "GitHub could not identify the base revision." }, { status: 502 });
   const commitData = await commitResponse.json();
-  const preferred = ["src/SelfImprovementWorkspace.jsx", "src/FeatureSuite.jsx", "src/App.jsx", "src/feature-suite.css", "worker.js", "tests/worker.test.js", "package.json"];
-  const available = new Set((treeData.tree || []).filter(x => x && x.type === "blob").map(x => x.path));
-  const paths = preferred.filter(path => available.has(path)).slice(0, 7);
+  const paths = selectSelfImprovementFiles(treeData.tree).slice(0, 7);
   const entries = new Map((treeData.tree || []).map(item => [item.path, item]));
   const sourceFiles = await Promise.all(paths.map(async path => {
     const response = await fetch(api + "/git/blobs/" + entries.get(path).sha, { headers: gh, signal: AbortSignal.timeout(15000) });
@@ -418,9 +427,8 @@ async function applyDivaProposalAndOpenDraft(request, env, body) {
   const treeResponse = await fetch(api + "/git/trees/" + encodeURIComponent(baseCommit) + "?recursive=1", { headers: gh, signal: AbortSignal.timeout(20000) });
   if (!treeResponse.ok) return Response.json({ error: "GitHub could not read the proposal base tree." }, { status: 502 });
   const tree = await treeResponse.json();
-  const preferred = ["src/SelfImprovementWorkspace.jsx", "src/FeatureSuite.jsx", "src/App.jsx", "src/feature-suite.css", "worker.js", "tests/worker.test.js", "package.json"];
   const entries = new Map((tree.tree || []).filter(x => x && x.type === "blob").map(x => [x.path, x]));
-  const allowed = new Set(preferred.filter(path => entries.has(path)));
+  const allowed = new Set(selectSelfImprovementFiles(tree.tree).slice(0, 7));
   const touched = [...patch.matchAll(/^--- a\/(.+)$/gm)].map(m => m[1].trim());
   if (!touched.length || touched.some(path => !allowed.has(path))) return Response.json({ error: "The diff contains a file outside the approved allowlist." }, { status: 422 });
   const source = new Map();
