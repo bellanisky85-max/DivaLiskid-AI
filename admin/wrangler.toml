@@ -8,4 +8,4 @@ binding = "ASSETS"
 
 [vars]
 VITE_SUPABASE_URL = "https://ftyqrdsspyxjcxnncywx.supabase.co"
-VITE_SUPABASE_ANON_KEY = "sb_publishable_UV9Jylh9-zNuLaEs3oLydw_JRfJuWK"
+VITE_SUPABASE_ANON_KEY = "sb_publishable_UV9Jylh9-zNuLaEs3oLydw_JrRfJuWK"
