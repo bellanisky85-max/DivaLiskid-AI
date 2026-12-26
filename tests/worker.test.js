@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyDivaTask, selectSelfImprovementFiles, applyDivaUnifiedDiff, isValidDivaRepositoryName } from "../worker.js";
+import { classifyDivaTask, selectSelfImprovementFiles, applyDivaUnifiedDiff, isValidDivaRepositoryName, extractDivaNativeText, divaNativeModelName, DIVA_NATIVE_MODEL_DEFAULT } from "../worker.js";
 
 test("Diva Core classifies coding work", () => {
   assert.equal(classifyDivaTask("Please debug this React API bug"), "coding");
@@ -87,4 +87,23 @@ test("repository inspection discovers common files in other project layouts", ()
   assert.ok(!selected.includes("node_modules/react/index.js"));
   assert.ok(!selected.includes(".env"));
   assert.ok(!selected.includes("private-key.json"));
+});
+
+test("Diva Core recognizes identity questions before generic learning rules", () => {
+  assert.equal(classifyDivaTask("Who are you?"), "self_description");
+  assert.equal(classifyDivaTask("What model are you?"), "self_description");
+  assert.equal(classifyDivaTask("Explain how photosynthesis works"), "learning");
+});
+
+test("Diva Native Engine extracts text from supported Workers AI response shapes", () => {
+  assert.equal(extractDivaNativeText({ response: "Hello Diva" }), "Hello Diva");
+  assert.equal(extractDivaNativeText({ choices: [{ message: { content: "Hello chat" } }] }), "Hello chat");
+  assert.equal(extractDivaNativeText({ response: [{ text: "Hello " }, { text: "world" }] }), "Hello \nworld");
+  assert.equal(extractDivaNativeText({ response: "" }), "");
+});
+
+test("Diva Native Engine uses the default open-weight model and rejects unsafe model identifiers", () => {
+  assert.equal(divaNativeModelName(""), DIVA_NATIVE_MODEL_DEFAULT);
+  assert.equal(divaNativeModelName("@cf/google/gemma-4-26b-a4b-it"), DIVA_NATIVE_MODEL_DEFAULT);
+  assert.equal(divaNativeModelName("https://attacker.example/model"), DIVA_NATIVE_MODEL_DEFAULT);
 });
