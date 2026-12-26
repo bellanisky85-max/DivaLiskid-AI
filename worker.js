@@ -57,6 +57,49 @@ export function selectSelfImprovementFiles(tree) {
 
 
 
+export function summarizeDivaCheckRuns(checkRuns) {
+  const runs = Array.isArray(checkRuns) ? checkRuns : [];
+  const checks = runs.map(run => ({
+    name: String(run.name || "Unnamed check"),
+    status: String(run.status || "queued"),
+    conclusion: run.conclusion || null,
+    url: run.html_url || run.details_url || null
+  }));
+  if (!checks.length) return { overall: "pending", checks, message: "No check runs are visible yet. GitHub Actions may still be starting." };
+  if (checks.some(check => check.conclusion && !["success", "skipped", "neutral"].includes(check.conclusion))) {
+    return { overall: "failure", checks, message: "At least one automated check failed. Review its logs before making another change." };
+  }
+  if (checks.every(check => check.status === "completed")) {
+    return { overall: "success", checks, message: "All reported automated checks completed successfully." };
+  }
+  return { overall: "running", checks, message: "Automated checks are still running. Refresh this status shortly." };
+}
+
+async function getDivaSelfImprovementChecks(request, env, body = {}) {
+  const supabaseUrl = env.VITE_SUPABASE_URL, supabaseKey = env.VITE_SUPABASE_ANON_KEY;
+  const auth = request.headers.get("Authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!token) return Response.json({ error: "Please sign in first." }, { status: 401 });
+  if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
+  const userResponse = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
+  if (!userResponse.ok) return Response.json({ error: "Your session is invalid. Please sign in again." }, { status: 401 });
+  const user = await userResponse.json();
+  if (user?.app_metadata?.role !== "admin") return Response.json({ error: "Automated check results are restricted to an authorized DivaLiskid administrator." }, { status: 403 });
+  const branch = typeof body.branch === "string" ? body.branch.trim() : "";
+  if (!/^diva\\/self-improvement-[a-f0-9-]{8,64}$/i.test(branch)) return Response.json({ error: "Only Diva Self-Improvement isolated branches can be checked." }, { status: 400 });
+  const resolved = await resolveDivaRepository(body.repository, env);
+  if (resolved.error) return resolved.error;
+  const response = await fetch(resolved.api + "/commits/" + encodeURIComponent(branch) + "/check-runs?per_page=100", {
+    headers: { ...resolved.headers, Accept: "application/vnd.github+json" },
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!response.ok) return Response.json({ error: response.status === 404 ? "No automated checks were found for this branch yet. Wait briefly and refresh." : "GitHub could not retrieve automated check results." }, { status: response.status === 404 ? 404 : 502 });
+  const data = await response.json();
+  const result = summarizeDivaCheckRuns(data.check_runs);
+  return Response.json({ repository: resolved.repository, branch, total: data.total_count || result.checks.length, ...result, source: "GitHub Actions check runs", deployTriggered: false, mergeTriggered: false });
+}
+
+
 export function isValidDivaRepositoryName(value) {
   return typeof value === "string" && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value);
 }
@@ -491,6 +534,19 @@ export default {
       if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
       try { return await listDivaGitHubRepositories(request, env); }
       catch (error) { return Response.json({ error: error?.name === "TimeoutError" ? "GitHub repository discovery timed out. Please refresh and try again." : "GitHub repository discovery failed." }, { status: 500 }); }
+    }
+
+    if (url.pathname === "/api/self-improvement/checks") {
+      if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
+      try {
+        const raw = await request.text();
+        if (raw.length > 3000) return Response.json({ error: "Check request is too large." }, { status: 413 });
+        const body = raw ? JSON.parse(raw) : {};
+        if (body.action !== "status") return Response.json({ error: "Unsupported self-improvement check action." }, { status: 400 });
+        return await getDivaSelfImprovementChecks(request, env, body);
+      } catch (error) {
+        return Response.json({ error: error?.name === "TimeoutError" ? "GitHub check status timed out. Refresh and try again." : "Automated check status could not be retrieved." }, { status: 500 });
+      }
     }
 
     if (url.pathname === "/api/self-improvement/inspect") {
