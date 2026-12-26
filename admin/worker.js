@@ -202,7 +202,7 @@ async function handleAdminWorkspace(request, env, user) {
       return total && total !== "*" ? Number(total) : null;
     };
     let userCount = null;
-    if (users.ok) { const data = await users.json(); userCount = Number(data.total ?? data.users?.length ?? 0); }
+    if (users.ok) { const data = await users.json(); const total = users.headers.get("x-total-count") || users.headers.get("content-range")?.split("/").pop() || data.total; userCount = total && total !== "*" ? Number(total) : null; }
     return json({
       users: userCount,
       conversations: conversations.ok ? readCount(conversations) : null,
