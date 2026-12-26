@@ -320,7 +320,7 @@ function App() {
     <div className="app-content">
       <header className="app-topbar">
         <button className="mobile-menu menu-toggle" onClick={() => setSidebarOpen(open => !open)} aria-label="Toggle navigation menu" aria-expanded={sidebarOpen}>☰</button>
-        <div className="topbar-brand"><span className="brand-mark">D</span><span>DivaLiskid AI</span></div>
+        <div className="topbar-brand"><span>DivaLiskid AI</span></div>
       </header>
 
       <main className={page === "Browser" ? "page-main browser-page" : page === "AI Chat" ? "page-main chat-page" : "page-main"}>
