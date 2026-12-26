@@ -112,10 +112,10 @@ export default {
 
         // Explicit one-message Gemini test. The command is removed before provider submission.
         const latestUserMessage = [...safeMessages].reverse().find(message => message.role === "user");
-        const geminiTestRequested = Boolean(latestUserMessage && /^\\/test-gemini(?:\\s|$)/i.test(latestUserMessage.content.trim()));
+        const geminiTestRequested = Boolean(latestUserMessage && /^\/test-gemini(?:\s|$)/i.test(latestUserMessage.content.trim()));
         if (geminiTestRequested) {
           if (!geminiKey) return Response.json({ error: "Gemini testing is unavailable because GEMINI_API_KEY is not configured." }, { status: 503 });
-          latestUserMessage.content = latestUserMessage.content.replace(/^\\/test-gemini\\s*/i, "").trim() || "Reply with exactly: GEMINI BACKUP TEST OK";
+          latestUserMessage.content = latestUserMessage.content.replace(/^\/test-gemini\s*/i, "").trim() || "Reply with exactly: GEMINI BACKUP TEST OK";
         }
 
         const latestUserText = [...safeMessages].reverse().find(message => message.role === "user")?.content || "";
