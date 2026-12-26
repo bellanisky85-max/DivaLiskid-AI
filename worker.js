@@ -295,7 +295,7 @@ async function generateDivaPatch(request, env, body) {
 
 
 
-function applyDivaUnifiedDiff(source, patch, allowedPaths) {
+export function applyDivaUnifiedDiff(source, patch, allowedPaths) {
   const lines = patch.replace(/\r\n/g, "\n").split("\n");
   const files = [];
   let i = 0;
