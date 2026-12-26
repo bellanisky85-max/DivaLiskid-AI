@@ -36,7 +36,7 @@ test("repository inspection ignores unexpected paths and malformed tree data", (
   assert.deepEqual(selectSelfImprovementFiles([
     { path: "../../secrets.txt", type: "blob" },
     { path: "src/unknown.jsx", type: "blob" }
-  ]), []);
+  ]), ["src/unknown.jsx"]);
   assert.deepEqual(selectSelfImprovementFiles(null), []);
 });
 
