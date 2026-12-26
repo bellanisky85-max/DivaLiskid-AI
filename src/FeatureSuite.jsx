@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./feature-suite.css";
 import { supabase } from "./supabase.js";
+import SelfImprovementWorkspace from "./SelfImprovementWorkspace.jsx";
 
 const groups = [
   { title: "AI workspace", icon: "✳", items: [
@@ -373,7 +374,7 @@ export default function FeatureSuite({ feature, onOpenChat }) {
       {active !== "Feature Center" && <button className="suite-back" onClick={() => setActive("Feature Center")}>← All features</button>}
     </div>
 
-    {["Coding", "Coding & App Builder"].includes(active) ? <CodeWorkspace onOpenChat={onOpenChat}/> : active === "Feature Center" ? <>
+    {active === "Diva Self-Improvement" ? <SelfImprovementWorkspace/> : ["Coding", "Coding & App Builder"].includes(active) ? <CodeWorkspace onOpenChat={onOpenChat}/> : active === "Feature Center" ? <>
       <div className="suite-banner"><span>✳</span><div><strong>One workspace. Many capabilities.</strong><p>Feature screens and project controls are being prepared first. Real AI generation, cloud sync and device integrations will be connected in the engine stage.</p></div></div>
       {groups.map(group => <div className="suite-group" key={group.title}><h2><span>{group.icon}</span>{group.title}</h2><div className="suite-grid">{group.items.map(([name, description]) => <button className="suite-card" key={name} onClick={() => { setActive(name); setTitle(""); setDetails(""); setNotice(""); }}><span className="suite-card-icon">{group.icon}</span><strong>{name}</strong><p>{description}</p><span className="suite-open">Open workspace →</span></button>)}</div></div>)}
       <div className="suite-saved"><div><h2>Saved workspace drafts</h2><p>Drafts are saved on this device and sync to your account when the database is enabled.</p></div>{saved.length === 0 ? <span className="suite-empty">No drafts saved yet.</span> : saved.slice(0,5).map(item => <div className="suite-draft" key={item.id}><div><strong>{item.title}</strong><small>{item.feature} · {new Date(item.createdAt).toLocaleDateString()}</small></div><button onClick={() => removeDraft(item.id)}>Delete</button></div>)}</div>
