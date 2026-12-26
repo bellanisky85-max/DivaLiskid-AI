@@ -9,6 +9,7 @@ const groups = [
     ["Power Research","Plan investigations, collect sources and organize findings into reports."],
     ["Coding","Write, explain, debug and organize code projects."],
     ["Coding & App Builder","Plan apps, websites and code projects with file and task workspaces."],
+    ["Diva Self-Improvement","Review DivaLiskid features, prepare code patches, test plans and approval-ready upgrades."]
     ["Project Studio","Keep project briefs, milestones, decisions and working notes together."],
     ["Translation","Prepare text for translation and choose source and target languages."]
   ]},
@@ -43,6 +44,7 @@ const featureActions = {
   "Power Research": ["Build a research plan", "Compare evidence and sources", "Write a structured research report"],
   "Coding": ["Write code for this task", "Debug this code", "Explain this code step by step"],
   "Coding & App Builder": ["Design the app architecture", "Generate the project files", "Review and improve this app"],
+  "Diva Self-Improvement": ["Inspect a feature and identify improvements", "Prepare a code patch and test plan", "Review a proposed upgrade before approval"],
   "Creative Studio": ["Develop creative concepts", "Create a design brief", "Plan a brand identity"],
   "Project Studio": ["Create project milestones", "Turn this into a task plan", "Review project progress"],
   "Translation": ["Translate this text", "Explain translation choices", "Localize this for the target audience"],
@@ -73,6 +75,7 @@ const starter = {
   "Documents": ["Document task", "Describe the document or PDF work"],
   "Publishing": ["Publication title", "Draft content, platform and publishing notes"],
   "Coding & App Builder": ["Project name", "What should the app or code do?"],
+  "Diva Self-Improvement": ["Feature to improve", "Describe the desired change, current behavior, and expected result."],
   "Project Studio": ["Project name", "Project brief, goals and milestones"],
   "Translation": ["Text to translate", "Translation notes or context"],
   "AI Image Studio": ["Image concept", "Subject, composition, style and editing instructions"],
@@ -379,6 +382,7 @@ export default function FeatureSuite({ feature, onOpenChat }) {
       {active === "Translation" && <div className="suite-language-row"><label>From<select value={language} onChange={e=>setLanguage(e.target.value)}>{["English","French","Spanish","Arabic","Hausa","Yoruba","Igbo","Portuguese","Chinese","Auto-detect"].map(x=><option key={x}>{x}</option>)}</select></label><label>To<select value={targetLanguage} onChange={e=>setTargetLanguage(e.target.value)}>{["English","French","Spanish","Arabic","Hausa","Yoruba","Igbo","Portuguese","Chinese"].map(x=><option key={x}>{x}</option>)}</select></label></div>}
       <label className="suite-label">{prompts[0]}<input value={title} onChange={e=>setTitle(e.target.value)} placeholder={prompts[0]}/></label>
       <label className="suite-label">{prompts[1]}<textarea rows={7} value={details} onChange={e=>setDetails(e.target.value)} placeholder={prompts[1]}/></label>
+      {active === "Diva Self-Improvement" && <div className="suite-note"><strong>Controlled improvement workflow</strong><p>1. Describe the feature and desired result. 2. DivaLiskid reviews the code you provide and prepares a proposed patch. 3. Review the changed files, risks and tests. 4. Approve changes yourself before any live update. Keep a backup so an approved change can be rolled back.</p><p><strong>Current connection status:</strong> this workspace can prepare plans and code proposals in AI Chat. Direct repository inspection, automated test execution, pull-request creation and deployment approval are not connected inside the app yet. It will not silently change production code.</p></div>}
       {active === "Translation" && <p className="suite-note">Translation direction: {language} → {targetLanguage}. The AI chat can already help translate text; choose an action below to run it.</p>}
       <div className="suite-action-library"><h3>What would you like to do?</h3><div className="suite-action-grid">{(featureActions[active] || ["Create a plan", "Improve this draft", "Explain the next steps"]).map(action => <button key={action} onClick={() => onOpenChat?.(active + " — " + action + ".\\n\\n" + (active === "Translation" ? "Translate from " + language + " to " + targetLanguage + ".\\n" : "") + prompts[0] + ": " + title + "\\n" + prompts[1] + ": " + details)}>{action} <span>→</span></button>)}</div></div>
       {isPhone && <div className="suite-note"><strong>Android permission stage</strong><p>Phone assistant, app awareness and screen activity will use Android's explicit permission screens, visible session indicators and user-controlled stop controls. This web workspace does not access other apps or record the screen.</p>{active === "Phone Assistant" && <p>Wake phrase: <strong>Hey DivaLiskid</strong><br/>Spoken response: <strong>I'm DivaLiskid AI. What can I do for you?</strong></p>}</div>}
