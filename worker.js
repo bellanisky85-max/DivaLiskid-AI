@@ -667,11 +667,22 @@ export default {
         if (!userCheck.ok) return Response.json({ error: "Please sign in again." }, { status: 401 });
 
         const rawBody = await request.text();
-        if (rawBody.length > 1_000_000) {
+        if (rawBody.length > 10_000_000) {
           return Response.json({ error: "This conversation request is too large. Start a new chat or shorten very long messages." }, { status: 413 });
         }
 
         const body = JSON.parse(rawBody);
+        const rawAttachments = Array.isArray(body.attachments) ? body.attachments : [];
+        if (rawAttachments.length > 3) return Response.json({ error: "Attach up to three images per message." }, { status: 413 });
+        const imageAttachments = [];
+        let imagePayloadSize = 0;
+        for (const item of rawAttachments) {
+          const match = typeof item?.dataUrl === "string" ? item.dataUrl.match(/^data:(image\\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i) : null;
+          if (!match) return Response.json({ error: "An attached image has an unsupported or invalid format." }, { status: 400 });
+          imagePayloadSize += match[2].length;
+          if (match[2].length > 7_000_000 || imagePayloadSize > 9_000_000) return Response.json({ error: "Attached images exceed the current chat image-size limit." }, { status: 413 });
+          imageAttachments.push({ mimeType: match[1].toLowerCase(), data: match[2], name: String(item.name || "image").slice(0, 100) });
+        }
         const messages = body.messages;
         if (!Array.isArray(messages) || messages.length === 0) {
           return Response.json({ error: "Please send a message." }, { status: 400 });
@@ -763,6 +774,23 @@ Your name is DivaLiskid AI.`
         };
 
         const messagesForAI = [systemMessage, ...safeMessages];
+        const latestUserIndex = messagesForAI.map(message => message.role).lastIndexOf("user");
+        const imageCapableModel = modelId => /gemini|gpt-4o|gpt-4\\.1|claude-3|claude-sonnet|llama-4|qwen.*vl|pixtral|molmo|gemma-4/i.test(String(modelId || ""));
+        const messagesWithImages = imageAttachments.length && latestUserIndex >= 0
+          ? messagesForAI.map((message, index) => index === latestUserIndex ? {
+              ...message,
+              content: [{ type: "text", text: message.content }, ...imageAttachments.map(image => ({
+                type: "image_url",
+                image_url: { url: "data:" + image.mimeType + ";base64," + image.data }
+              }))]
+            } : message)
+          : messagesForAI;
+        if (imageAttachments.length && selectedRuntimeModel && selectedRuntimeModel.source === "external") {
+          return Response.json({ error: "Image understanding is not enabled for the currently selected connection. Choose a supported vision model in the owner settings; no provider was switched automatically." }, { status: 409 });
+        }
+        if (imageAttachments.length && selectedRuntimeModel && !imageCapableModel(selectedRuntimeModel.model)) {
+          return Response.json({ error: "The owner-selected model is not identified as an image-capable model. Choose a vision-capable model in owner settings; no provider was switched automatically." }, { status: 409 });
+        }
         let replyText = "";
         let nativeStream = null;
         let engine = "";
@@ -778,7 +806,7 @@ Your name is DivaLiskid AI.`
           if (env.AI) {
             const nativeModel = divaNativeModelName(env.DIVA_NATIVE_MODEL);
             try {
-              const nativeResult = await env.AI.run(nativeModel, { messages: messagesForAI, max_completion_tokens: 4096, stream: true });
+              const nativeResult = await env.AI.run(nativeModel, { messages: imageAttachments.length ? messagesWithImages : messagesForAI, max_completion_tokens: 4096, stream: true });
               engine = "DivaLiskid Model Engine · Cloudflare Workers AI";
               model = nativeModel;
               if (nativeResult && typeof nativeResult.getReader === "function") {
@@ -798,7 +826,7 @@ Your name is DivaLiskid AI.`
             providerFailure = "The owner-selected Cloudflare model is unavailable or has an invalid model ID.";
           } else {
             try {
-              const result = await env.AI.run(selectedRuntimeModel.model, { messages: messagesForAI, max_completion_tokens: 4096, stream: true });
+              const result = await env.AI.run(selectedRuntimeModel.model, { messages: imageAttachments.length ? messagesWithImages : messagesForAI, max_completion_tokens: 4096, stream: true });
               engine = "DivaLiskid Core → " + selectedRuntimeModel.name + " · Cloudflare Workers AI";
               model = selectedRuntimeModel.model;
               if (result && typeof result.getReader === "function") {
@@ -817,9 +845,12 @@ Your name is DivaLiskid AI.`
           } else {
             try {
               const systemText = messagesForAI.filter(message => message.role === "system").map(message => message.content).join("\n\n");
-              const contents = messagesForAI.filter(message => message.role !== "system").map(message => ({
+              if (imageAttachments.length && !imageCapableModel(selectedRuntimeModel.model)) {
+                return Response.json({ error: "The selected Gemini model is not identified as vision-capable." }, { status: 409 });
+              }
+              const contents = messagesForAI.filter(message => message.role !== "system").map((message, index, list) => ({
                 role: message.role === "assistant" ? "model" : "user",
-                parts: [{ text: message.content }]
+                parts: [{ text: message.content }, ...(imageAttachments.length && index === list.length - 1 ? imageAttachments.map(image => ({ inlineData: { mimeType: image.mimeType, data: image.data } })) : [])]
               }));
               const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(selectedRuntimeModel.model) + ":generateContent", {
                 method: "POST",
@@ -846,7 +877,7 @@ Your name is DivaLiskid AI.`
               const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
                 method: "POST",
                 headers: { Authorization: "Bearer " + env.OPENROUTER_API_KEY, "Content-Type": "application/json", "X-Title": "DivaLiskid AI" },
-                body: JSON.stringify({ model: selectedRuntimeModel.model, messages: messagesForAI, max_tokens: 4096 }),
+                body: JSON.stringify({ model: selectedRuntimeModel.model, messages: imageAttachments.length ? messagesWithImages : messagesForAI, max_tokens: 4096 }),
                 signal: AbortSignal.timeout(45000)
               });
               const data = await response.json().catch(() => ({}));
