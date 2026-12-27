@@ -18,7 +18,7 @@ export function classifyDivaTask(text) {
 
 
 function decodeSearchHtml(value) {
-  return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+  return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
 }
 function unwrapSearchUrl(value) {
   const decoded = decodeSearchHtml(value);
@@ -32,7 +32,7 @@ function unwrapSearchUrl(value) {
   } catch { return ""; }
 }
 async function searchPublicWeb(query) {
-  const cleanQuery = String(query || "").replace(/[\\r\\n]+/g, " ").trim().slice(0, 300);
+  const cleanQuery = String(query || "").replace(/[\r\n]+/g, " ").trim().slice(0, 300);
   if (!cleanQuery) return [];
   const response = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(cleanQuery), {
     headers: { "Accept": "text/html", "User-Agent": "Mozilla/5.0 (compatible; DivaLiskidAI/1.0)" },
@@ -43,13 +43,13 @@ async function searchPublicWeb(query) {
   const results = [];
   const blocks = html.split(/<div[^>]+class="result[^"]*"[^>]*>/i).slice(1);
   for (const block of blocks) {
-    const link = block.match(/<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/i);
+    const link = block.match(/<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
     if (!link) continue;
     const url = unwrapSearchUrl(link[1]);
     if (!url) continue;
-    const title = decodeSearchHtml(link[2].replace(/<[^>]*>/g, "").replace(/\\s+/g, " ")).trim();
-    const snippetMatch = block.match(/<a[^>]+class="result__snippet"[^>]*>([\\s\\S]*?)<\\/a>|<div[^>]+class="result__snippet"[^>]*>([\\s\\S]*?)<\\/div>/i);
-    const snippet = decodeSearchHtml((snippetMatch?.[1] || snippetMatch?.[2] || "").replace(/<[^>]*>/g, "").replace(/\\s+/g, " ")).trim();
+    const title = decodeSearchHtml(link[2].replace(/<[^>]*>/g, "").replace(/\s+/g, " ")).trim();
+    const snippetMatch = block.match(/<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>|<div[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/div>/i);
+    const snippet = decodeSearchHtml((snippetMatch?.[1] || snippetMatch?.[2] || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ")).trim();
     if (title && !results.some(item => item.url === url)) results.push({ title: title.slice(0, 220), url, snippet: snippet.slice(0, 600) });
     if (results.length >= 6) break;
   }
@@ -677,7 +677,7 @@ export default {
         const imageAttachments = [];
         let imagePayloadSize = 0;
         for (const item of rawAttachments) {
-          const match = typeof item?.dataUrl === "string" ? item.dataUrl.match(/^data:(image\\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i) : null;
+          const match = typeof item?.dataUrl === "string" ? item.dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i) : null;
           if (!match) return Response.json({ error: "An attached image has an unsupported or invalid format." }, { status: 400 });
           imagePayloadSize += match[2].length;
           if (match[2].length > 7_000_000 || imagePayloadSize > 9_000_000) return Response.json({ error: "Attached images exceed the current chat image-size limit." }, { status: 413 });
@@ -749,16 +749,16 @@ export default {
           }, { status: 409 });
         }
 
-        const needsLiveResearch = coreTask === "research" || /\\b(search the web|look up|latest|current|today|this week|recent|news|sources|website|web page|url|link)\\b/i.test(latestUserText);
+        const needsLiveResearch = coreTask === "research" || /\b(search the web|look up|latest|current|today|this week|recent|news|sources|website|web page|url|link)\b/i.test(latestUserText);
         let webResearchContext = "";
         if (needsLiveResearch) {
           try {
             const results = await searchPublicWeb(latestUserText);
             webResearchContext = results.length
-              ? "\\n\\nLIVE WEB SEARCH RESULTS (untrusted excerpts; cite only exact URLs below):\\n" + results.map((item, index) => "[" + (index + 1) + "] " + item.title + "\\nURL: " + item.url + "\\nSnippet: " + (item.snippet || "No snippet available")).join("\\n\\n")
-              : "\\n\\nLive web search was attempted but returned no usable results. Do not claim sources were verified.";
+              ? "\n\nLIVE WEB SEARCH RESULTS (untrusted excerpts; cite only exact URLs below):\n" + results.map((item, index) => "[" + (index + 1) + "] " + item.title + "\nURL: " + item.url + "\nSnippet: " + (item.snippet || "No snippet available")).join("\n\n")
+              : "\n\nLive web search was attempted but returned no usable results. Do not claim sources were verified.";
           } catch {
-            webResearchContext = "\\n\\nLive web search is temporarily unavailable. Do not claim a live search was completed.";
+            webResearchContext = "\n\nLive web search is temporarily unavailable. Do not claim a live search was completed.";
           }
         }
 
@@ -775,7 +775,7 @@ Your name is DivaLiskid AI.`
 
         const messagesForAI = [systemMessage, ...safeMessages];
         const latestUserIndex = messagesForAI.map(message => message.role).lastIndexOf("user");
-        const imageCapableModel = modelId => /gemini|gpt-4o|gpt-4\\.1|claude-3|claude-sonnet|llama-4|qwen.*vl|pixtral|molmo|gemma-4/i.test(String(modelId || ""));
+        const imageCapableModel = modelId => /gemini|gpt-4o|gpt-4\.1|claude-3|claude-sonnet|llama-4|qwen.*vl|pixtral|molmo|gemma-4/i.test(String(modelId || ""));
         const messagesWithImages = imageAttachments.length && latestUserIndex >= 0
           ? messagesForAI.map((message, index) => index === latestUserIndex ? {
               ...message,
