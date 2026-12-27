@@ -215,9 +215,20 @@ function App() {
       const { error: uploadError } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
       if (uploadError) { setError(uploadError.message); continue; }
       let textContent = "";
+      let imageDataUrl = "";
       try { textContent = await extractAttachmentText(file); }
       catch { setError("Saved " + file.name + ", but its text could not be extracted."); }
-      added.push({ id: path, name: file.name, size: file.size, type: file.type, textContent });
+      if (/^image\\/(png|jpeg|webp|gif)$/i.test(file.type) && file.size <= 5 * 1024 * 1024) {
+        imageDataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Could not read " + file.name));
+          reader.readAsDataURL(file);
+        }).catch(() => "");
+      } else if (file.type.startsWith("image/")) {
+        setError(file.name + " was saved, but image understanding supports images up to 5 MB each.");
+      }
+      added.push({ id: path, name: file.name, size: file.size, type: file.type, textContent, imageDataUrl });
     }
     setPendingFiles(current => [...current, ...added]); setUploading(false);
   }
@@ -233,6 +244,9 @@ function App() {
       ? "\n\n[Extracted text from attached file: " + file.name + "]\n" + file.textContent
       : "\n\n[Attached file saved privately: " + file.name + ". This file type is stored but its contents are not readable by the AI yet.]").join("").slice(0, 6000);
     const userContent = (text || "Please see my attached file(s).") + context;
+    const imageAttachments = pendingFiles.filter(file => file.imageDataUrl).map(file => ({
+      name: file.name, mimeType: file.type, dataUrl: file.imageDataUrl
+    }));
     const next = [...messages, { role: "user", content: userContent }];
     setMessages(next);
     setMessage("");
@@ -273,7 +287,7 @@ function App() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ messages: next }),
+        body: JSON.stringify({ messages: next, attachments: imageAttachments }),
         signal: requestController.signal
       });
       if (!response.ok) {
