@@ -65,6 +65,14 @@ function App() {
   const [page, setPage] = useState("AI Chat");
   const [design, setDesign] = useState(() => { try { return { theme:"light", accent:"black", layout:"modern", spacing:"comfortable", sidebar:"chatgpt", chatWidth:"wide", chatBackground:"white", bubbleStyle:"chatgpt", adminLayout:"sidebar", voicePersonality:"friendly", voiceType:"neutral", voiceEngine:"natural", voiceSpeed:1, voiceColor:"purple", ...JSON.parse(localStorage.getItem("divaliskid-design") || "{}") }; } catch { return { theme:"light", accent:"black", layout:"modern", spacing:"comfortable", sidebar:"chatgpt", chatWidth:"wide", chatBackground:"white", bubbleStyle:"chatgpt", adminLayout:"sidebar", voicePersonality:"friendly", voiceType:"neutral", voiceEngine:"natural", voiceSpeed:1, voiceColor:"purple" }; } });
   useEffect(() => { localStorage.setItem("divaliskid-design", JSON.stringify(design)); }, [design]);
+  useEffect(() => {
+    let active = true;
+    fetch("https://divaliskid-ai-admin.bellanisky85.workers.dev/api/runtime/appearance")
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => { if (active && payload?.appearance) setDesign(current => ({ ...current, ...payload.appearance })); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   // Keep the chat composer attached to the visible screen area when Android's
   // on-screen keyboard opens or closes in Chrome.
@@ -421,7 +429,7 @@ function App() {
   const isAdmin = session.user.app_metadata?.role === "admin";
   const canViewAdmin = isAdmin;
 
-  return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111", "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed", "--diva-font-size": "15px", "--diva-overlay-color": "124,58,237", "--diva-overlay-opacity": "0.35", "--diva-send-color": "#7c3aed"}}>
+  return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accentColor || (design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111"), "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed", "--diva-font-size": "15px", "--diva-overlay-color": "124,58,237", "--diva-overlay-opacity": "0.35", "--diva-send-color": design.accentColor || "#7c3aed", "--diva-app-bg": design.chatBackground === "dark" || design.theme === "dark" ? "#17191d" : design.chatBackground === "grey" ? "#f1f2f4" : design.chatBackground === "warm" ? "#faf6ef" : "#ffffff", "--diva-app-surface": design.surfaceColor || "#ffffff", "--diva-app-text": design.textColor || (design.theme === "dark" ? "#f5f5f5" : "#202123")}}>
     {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)} />}
     <aside data-sidebar-style={design.sidebar} className={sidebarOpen ? "sidebar sidebar-open" : "sidebar"}>
       <div className="sidebar-top"><button className="sidebar-back" onClick={() => { setPage("AI Chat"); setSidebarOpen(false); }} aria-label="Home" title="Home"><span aria-hidden="true">⌂</span></button></div>
