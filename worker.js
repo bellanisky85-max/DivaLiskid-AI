@@ -652,10 +652,10 @@ export default {
 
         // FLUX.1 schnell uses the existing Cloudflare AI binding only.
         // No fal.ai account, paid queue, or third-party billing secret is used.
-        const generated = await env.AI.run(model, {
-          prompt,
-          seed: Math.floor(Math.random() * 2147483647)
-        });
+        // The FLUX.1 schnell Workers AI schema accepts the prompt but
+        // rejects the optional seed property. Omit it so the model call
+        // matches the provider's strict input schema.
+        const generated = await env.AI.run(model, { prompt });
         const encoded = typeof generated?.image === "string" ? generated.image : "";
         if (!encoded) {
           console.error("[DivaLiskid image generation] Model returned no image", {
