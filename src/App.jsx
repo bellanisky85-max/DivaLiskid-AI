@@ -94,6 +94,8 @@ function App() {
   const [session, setSession] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [thinkingSeconds, setThinkingSeconds] = useState(0);
+  const thinkingStartedAtRef = useRef(0);
   const [uploading, setUploading] = useState(false);
   const [pendingFiles, setPendingFiles] = useState([]);
   const [error, setError] = useState("");
@@ -154,6 +156,14 @@ function App() {
   useEffect(() => {
     messageEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, loading]);
+
+  useEffect(() => {
+    if (!loading) return undefined;
+    const updateElapsed = () => setThinkingSeconds(Math.max(0, Math.floor((Date.now() - thinkingStartedAtRef.current) / 1000)));
+    updateElapsed();
+    const timer = window.setInterval(updateElapsed, 250);
+    return () => window.clearInterval(timer);
+  }, [loading]);
 
   useEffect(() => () => {
     try { recognitionRef.current?.stop(); } catch {}
@@ -228,6 +238,8 @@ function App() {
     if (messageInputRef.current) { messageInputRef.current.style.height = "28px"; messageInputRef.current.style.overflowY = "hidden"; }
     setPendingFiles([]);
     setError("");
+    thinkingStartedAtRef.current = Date.now();
+    setThinkingSeconds(0);
     setLoading(true);
     const requestController = new AbortController();
     requestControllerRef.current = requestController;
@@ -415,7 +427,7 @@ function App() {
           <div className="messages">
             {messages.length === 0 && <div className="welcome-prompt"><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p></div>}
             {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p></div></div>)}
-            {loading && messages[messages.length - 1]?.role !== "assistant" && <div className="thinking"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking…</span></div>}<div ref={messageEndRef}/>
+            {loading && messages[messages.length - 1]?.role !== "assistant" && <div className="thinking" role="status" aria-live="polite"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking… {thinkingSeconds}s</span></div>}<div ref={messageEndRef}/>
           </div>
           <div className="composer-area">
             {pendingFiles.length > 0 && <div className="pending-files">{pendingFiles.map(file => <div className="file-chip" key={file.id}>📎 <span>{file.name}</span><button onClick={() => setPendingFiles(items => items.filter(item => item.id !== file.id))}>×</button></div>)}</div>}
