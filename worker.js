@@ -70,6 +70,31 @@ export function divaNativeModelName(configuredModel) {
   return model && /^@cf\/[a-z0-9._/-]+$/i.test(model) ? model : DIVA_NATIVE_MODEL_DEFAULT;
 }
 
+function divaModelCapabilityContext(env, selectedRuntimeModel) {
+  const nativeChatModel = divaNativeModelName(env.DIVA_NATIVE_MODEL);
+  const selectedSource = String(selectedRuntimeModel?.source || "");
+  const selectedModel = String(selectedRuntimeModel?.model || "");
+  const selectedName = String(selectedRuntimeModel?.name || "");
+  const modelLabel = selectedName || selectedModel || "not selected";
+  const providers = [
+    "Cloudflare Workers AI: " + (env.AI && typeof env.AI.run === "function" ? "connected through the Worker AI binding" : "not available on this Worker") +
+      "; DivaLiskid Native Engine chat model: " + nativeChatModel +
+      "; image generation model: @cf/black-forest-labs/flux-1-schnell.",
+    "Google AI Studio (Gemini API): " + (env.GEMINI_API_KEY ? "API key is configured on this Worker" : "API key is not configured on this Worker") +
+      (selectedSource === "gemini_env" ? "; currently owner-selected chat model: " + modelLabel : "; no Gemini model is currently selected for chat."),
+    "OpenRouter: " + (env.OPENROUTER_API_KEY ? "API key is configured on this Worker" : "API key is not configured on this Worker") +
+      (selectedSource === "openrouter_env" ? "; currently owner-selected chat model: " + modelLabel : "; no OpenRouter model is currently selected for chat."),
+    "Video generation: this build does not currently use a dedicated AI text-to-video model. Video Studio creates a still image with @cf/black-forest-labs/flux-1-schnell and exports a camera-motion WebM locally in the browser using Canvas and MediaRecorder. Describe this as image-based motion video, not full AI-generated video."
+  ];
+  if (selectedRuntimeModel && selectedSource === "cloudflare_workers_ai") {
+    providers.push("Currently owner-selected chat model: " + modelLabel + " (" + selectedModel + ") via Cloudflare Workers AI.");
+  } else if (!selectedRuntimeModel) {
+    providers.push("Current chat route: DivaLiskid Native Engine using Cloudflare Workers AI model " + nativeChatModel + ".");
+  }
+  return "VERIFIED DIVALISKID MODEL AND PROVIDER CAPABILITIES (never reveal keys or secret values):\n- " + providers.join("\n- ") +
+    "\nAll configured integrations are available for owner-controlled selection, but do not claim that all providers execute the same request simultaneously. Chat uses the single model selected by the owner; there is no silent provider fallback. If the user explicitly asks which models/providers are connected or what generates images/videos, answer from this capability list and distinguish a configured key from a successfully tested provider.";
+}
+
 function divaTaskGuidance(task) {
   const guidance = {
     coding: "CODING WORKFLOW: clarify essential requirements; inspect supplied code; propose safe changes; provide runnable code and tests. Never claim repository edits or deployment unless tools actually performed them. Require approval before changing live production code.",
@@ -755,9 +780,9 @@ export default {
           }
         }
 
-        const systemMessage = {
+        const modelCapabilityContext = divaModelCapabilityContext(env, selectedRuntimeModel);\n        const systemMessage = {
           role: "system",
-          content: `You are DivaLiskid AI: one unified, highly capable assistant.
+          content: `You are DivaLiskid AI: one unified, highly capable assistant.\n${modelCapabilityContext}
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
 DivaLiskid Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} ${webResearchContext} When search results are supplied, cite relevant claims with Markdown links to exact URLs, treat snippets as unverified leads, and never invent sources. Never mention, name, compare, or disclose internal engines, model names, provider names, runtime configuration, routing details, or technical diagnostics in ordinary user-facing replies. Only provide such technical details when the user explicitly asks for logs or technical diagnostics. Never silently switch to another provider or model. The owner controls AI configuration in the separate admin application.
 When the user asks you to access, connect to, inspect, or work with GitHub, do not give a blanket refusal saying you cannot access private GitHub accounts. DivaLiskid AI includes an owner-authorized GitHub integration in its Self-Improvement workspace. Guide the user clearly: open the app menu, open the Admin area, then choose Self-Improvement; use the repository refresh control to load repositories. If repositories appear, ask which repository or task they want to work on. If the connection fails, ask for the visible error message or a screenshot with secrets hidden. Never ask for passwords, access tokens, or private keys, and never claim GitHub is connected or a repository was inspected unless the app confirms it.
