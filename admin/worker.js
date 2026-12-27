@@ -329,6 +329,37 @@ async function handleAiModels(request, env, user) {
     await writeAudit(env, user.id, "ai_model.provider_connected", created.id, { provider: item.provider, source: item.source });
     return json({ model: created, installed: true }, 201);
   }
+  if (request.method === "POST" && url.pathname.endsWith("/connect-all-free")) {
+    const connected = [];
+    for (const [providerId, item] of Object.entries(savedSecretProviders)) {
+      const existing = await dbRequest(env, "diva_ai_models?select=id,name,provider,model,enabled,tasks,priority,source&model=eq." + encodeURIComponent(item.model) + "&source=eq." + encodeURIComponent(item.source) + "&limit=1");
+      if (!existing.ok) return json({ error: "Could not check the model library while connecting " + item.provider + ".", connected }, 502);
+      const [found] = await existing.json();
+      if (found) {
+        if (!found.enabled) {
+          const enabled = await dbRequest(env, "diva_ai_models?id=eq." + encodeURIComponent(found.id), {
+            method: "PATCH", headers: { Prefer: "return=representation" },
+            body: JSON.stringify({ enabled: true, tasks: item.tasks })
+          });
+          if (!enabled.ok) return json({ error: "Could not enable " + item.provider + ".", connected }, 502);
+          const [updated] = await enabled.json();
+          connected.push({ id: updated.id, name: updated.name, provider: updated.provider, model: updated.model, source: updated.source, alreadyInstalled: true });
+        } else {
+          connected.push({ id: found.id, name: found.name, provider: found.provider, model: found.model, source: found.source, alreadyInstalled: true });
+        }
+        continue;
+      }
+      const response = await dbRequest(env, "diva_ai_models", {
+        method: "POST", headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ name: item.name, provider: item.provider, model: item.model, base_url: null, api_key_ciphertext: null, source: item.source, enabled: true, tasks: item.tasks, priority: 100 })
+      });
+      if (!response.ok) return json({ error: "Could not connect " + item.provider + ". Confirm the saved API key is available on the main Cloudflare Worker.", connected }, 502);
+      const [created] = await response.json();
+      await writeAudit(env, user.id, "ai_model.provider_connected", created.id, { provider: item.provider, source: item.source });
+      connected.push({ id: created.id, name: created.name, provider: created.provider, model: created.model, source: created.source, alreadyInstalled: false });
+    }
+    return json({ connected, selectedModelUnchanged: true, message: "Gemini and OpenRouter free integrations are enabled. The primary DivaLiskid Model Engine selection was not changed." });
+  }
   if (request.method === "POST" && url.pathname.endsWith("/install-openrouter-free")) {
     let input;
     try { input = await request.json(); } catch { return json({ error: "Invalid free-model request." }, 400); }
