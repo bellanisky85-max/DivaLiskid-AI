@@ -1269,3 +1269,24 @@ html, body, #root {
 .app-shell .sidebar,.app-shell .composer-area,.app-shell .composer-premium{background:var(--diva-app-surface,#fff)!important;color:var(--diva-app-text,#202123)!important}
 .app-shell .send-button{background:var(--diva-send-color,var(--design-accent,#111))!important}
 .app-shell .sidebar .side-nav button.selected{background:var(--design-accent,#111)!important;color:#fff!important}
+
+
+/* Small, always-visible readout of the appearance currently active in the app. */
+.topbar-brand{flex:1 1 auto;min-width:0;justify-content:space-between;gap:10px}
+.appearance-current{
+  display:inline-flex;align-items:center;gap:7px;min-width:0;
+  padding:6px 9px;border:1px solid #e5e7eb;border-radius:999px;
+  background:#f8f8f8;color:#333;white-space:nowrap;
+}
+.appearance-current-label{color:#777;font-size:8px;font-weight:800;letter-spacing:.8px}
+.appearance-current strong{font-size:10px;font-weight:650}
+@media(max-width:520px){
+  .appearance-current{gap:5px;padding:5px 7px}
+  .appearance-current-label{display:none}
+  .appearance-current strong{font-size:9px}
+  .topbar-brand{gap:6px}
+}
+.app-shell.design-theme-dark .appearance-current{
+  border-color:#3b3b3b;background:#252525;color:#f2f2f2;
+}
+.app-shell.design-theme-dark .appearance-current-label{color:#aaa}

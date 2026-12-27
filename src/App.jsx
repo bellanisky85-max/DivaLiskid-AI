@@ -4,7 +4,6 @@ import RichMessage from "./RichMessage.jsx";
 import Wallet from "./Wallet.jsx";
 import Auth from "./Auth.jsx";
 import Browser from "./Browser.jsx";
-import AdminDashboard from "./AdminDashboard.jsx";
 import FeatureHub from "./FeatureHub.jsx";
 import FeatureSuite from "./FeatureSuite.jsx";
 import VideoStudio from "./VideoStudio.jsx";
@@ -26,7 +25,6 @@ const tools = [
   { name: "AI Agents", icon: "D", group: "EXPLORE AI" },
   { name: "AI Memory", icon: "◉", group: "EXPLORE AI" },
   { name: "Web Search", icon: "⌕", group: "EXPLORE AI" },
-  { name: "Feature Center", icon: "▦", group: "EXPLORE AI" },
 
   { name: "AI Image Studio", icon: "▧", group: "CREATE" },
   { name: "AI Video Studio", icon: "▶", group: "CREATE" },
@@ -39,8 +37,6 @@ const tools = [
   { name: "Coding & App Builder", icon: "⌘", group: "BUILD" },
   { name: "Project Studio", icon: "▣", group: "BUILD" },
 
-  { name: "Documents", icon: "▤", group: "WORK" },
-  { name: "Documents & PDF", icon: "▤", group: "WORK" },
   { name: "Translation", icon: "文", group: "WORK" },
   { name: "Learning Studio", icon: "▤", group: "WORK" },
 
@@ -53,13 +49,11 @@ const tools = [
 
   { name: "Marketplace", icon: "⌂", group: "MORE SERVICES" },
   { name: "Finance & Wallet", icon: "◈", group: "MORE SERVICES" },
-  { name: "Publishing", icon: "⇧", group: "MORE SERVICES" },
-  { name: "Publishing Studio", icon: "⇧", group: "MORE SERVICES" },
   { name: "Wallet", icon: "◈", group: "MORE SERVICES" },
   { name: "My Account", icon: "●", group: "MORE SERVICES" },
   { name: "Settings", icon: "⚙", group: "MORE SERVICES" }
 ];
-const suitePages = ["Feature Center","AI Agents","Coding & App Builder","Project Studio","Translation","Learning Studio","Creative Writing","Audio & Music Studio","Documents & PDF","Publishing Studio","Android App Awareness","Screen Activity","AI Memory","Marketplace","Finance & Wallet","Power Research","Coding","Creative Studio","Audio Studio","Documents","Publishing","Phone Assistant"];
+const suitePages = ["AI Agents","Coding & App Builder","Project Studio","Translation","Learning Studio","Creative Writing","Audio & Music Studio","Android App Awareness","Screen Activity","AI Memory","Marketplace","Finance & Wallet","Power Research","Coding","Creative Studio","Audio Studio","Phone Assistant"];
 
 function App() {
   const [page, setPage] = useState("AI Chat");
@@ -426,8 +420,9 @@ function App() {
 
   if (authChecking) return <div className="auth-loading"><span className="brand-mark">D</span><strong>DivaLiskid AI</strong><span>Loading your workspace…</span></div>;
   if (!session) return <Auth onLogin={setSession} />;
-  const isAdmin = session.user.app_metadata?.role === "admin";
-  const canViewAdmin = isAdmin;
+  const currentThemeLabel = design.theme === "dark" ? "Dark" : "Light";
+  const currentLayoutLabel = ({ modern: "Modern", compact: "Compact", classic: "Classic" })[design.layout] || "Modern";
+  const currentStyleLabel = ({ chatgpt: "Clean", rounded: "Rounded", minimal: "Minimal", classic: "Classic" })[design.bubbleStyle] || "Clean";
 
   return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accentColor || (design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111"), "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed", "--diva-font-size": "15px", "--diva-overlay-color": "124,58,237", "--diva-overlay-opacity": "0.35", "--diva-send-color": design.accentColor || "#7c3aed", "--diva-app-bg": design.chatBackground === "dark" || design.theme === "dark" ? "#17191d" : design.chatBackground === "grey" ? "#f1f2f4" : design.chatBackground === "warm" ? "#faf6ef" : "#ffffff", "--diva-app-surface": design.surfaceColor || "#ffffff", "--diva-app-text": design.textColor || (design.theme === "dark" ? "#f5f5f5" : "#202123")}}>
     {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)} />}
@@ -447,14 +442,13 @@ function App() {
         <div className="nav-label">{group}</div>
         <nav className="side-nav">{tools.filter(item => item.group === group).map(item => <button key={item.name} className={page === item.name ? "selected" : ""} onClick={() => { setPage(item.name); setSidebarOpen(false); }}><span className="nav-icon">{item.icon}</span>{item.name}</button>)}</nav>
       </React.Fragment>)}
-      {canViewAdmin && <><div className="nav-label">ADMINISTRATION</div><nav className="side-nav"><button className={page === "Admin Dashboard" ? "selected" : ""} onClick={() => { setPage("Admin Dashboard"); setSidebarOpen(false); }}><span className="nav-icon">▣</span>Admin Dashboard</button></nav></>}
       <div className="sidebar-user"><span className="user-dot">{(session.user.email || "U")[0].toUpperCase()}</span><span className="user-email">{session.user.email}</span><button onClick={signOut} title="Sign out">↪</button></div>
     </aside>
 
     <div className="app-content">
       <header className="app-topbar">
         <button className="mobile-menu menu-toggle" onClick={() => setSidebarOpen(open => !open)} aria-label="Toggle navigation menu" aria-expanded={sidebarOpen}>☰</button>
-        <div className="topbar-brand"><span>DivaLiskid AI</span></div>
+        <div className="topbar-brand"><span>DivaLiskid AI</span><span className="appearance-current" aria-label={"Current appearance: " + currentThemeLabel + " theme, " + currentLayoutLabel + " layout, " + currentStyleLabel + " style"}><span className="appearance-current-label">CURRENT</span><strong>{currentThemeLabel} · {currentLayoutLabel} · {currentStyleLabel}</strong></span></div>
       </header>
 
       <main className={page === "Browser" ? "page-main browser-page" : page === "AI Chat" ? "page-main chat-page" : "page-main"}>
@@ -488,10 +482,9 @@ function App() {
         {suitePages.includes(page) && <FeatureSuite feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }}/>}
         {page === "Phone Access" && <PhoneAccess/>}
         {page === "Wallet" && <Wallet/>}
-        {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard design={design}/>}
         {page === "Settings" && <Settings session={session} onSignOut={signOut} design={design} onDesignChange={next => setDesign(current => ({ ...current, ...next }))} onOpenPhoneAccess={() => setPage("Phone Access")}/>}
         {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Phone Verification")}>Verify phone number</button><button className="secondary-feature-button" onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
-        {page !== "AI Chat" && page !== "Dashboard" && page !== "AI Video Studio" && page !== "AI Image Studio" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && page !== "Settings" && page !== "Phone Access" && !suitePages.includes(page) && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }} onOpenPhoneAccess={() => { setPage("Phone Access"); setSidebarOpen(false); }}/>} 
+        {page !== "AI Chat" && page !== "Dashboard" && page !== "AI Video Studio" && page !== "AI Image Studio" && page !== "Browser" && page !== "Wallet" && page !== "My Account" && page !== "Settings" && page !== "Phone Access" && !suitePages.includes(page) && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }} onOpenPhoneAccess={() => { setPage("Phone Access"); setSidebarOpen(false); }}/>} 
       </main>
     </div>
 
