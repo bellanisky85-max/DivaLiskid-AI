@@ -275,7 +275,7 @@ function App() {
       let reply = "";
       let streamEngine = "";
       let streamModel = "";
-      setMessages([...next, { role: "assistant", content: "", engine: "DivaLiskid AI · live response", model: "" }]);
+      setMessages([...next, { role: "assistant", content: "" }]);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -297,7 +297,7 @@ function App() {
           : typeof delta === "string" ? delta : "";
         if (piece) {
           reply += piece;
-          setMessages([...next, { role: "assistant", content: reply, engine: streamEngine || "DivaLiskid AI · live response", model: streamModel }]);
+          setMessages([...next, { role: "assistant", content: reply }]);
           if (voiceChatOpen) setVoiceCaption(reply);
         }
       }
@@ -312,7 +312,7 @@ function App() {
       }
       if (buffer) processSseLine(buffer);
       if (!reply.trim()) throw new Error("The AI provider returned an empty answer. Please try again.");
-      setMessages([...next, { role: "assistant", content: reply, engine: streamEngine || "DivaLiskid AI · live response", model: streamModel }]);
+      setMessages([...next, { role: "assistant", content: reply }]);
 
       // Persist the completed answer after it has already appeared in the chat.
       activeConversationId = await historyPromise;
@@ -414,7 +414,7 @@ function App() {
         {page === "AI Chat" && <section className={"chat-workspace chat-width-" + design.chatWidth + " chat-bg-" + design.chatBackground + " chat-bubble-" + design.bubbleStyle}>
           <div className="messages">
             {messages.length === 0 && <div className="welcome-prompt"><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p></div>}
-            {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p>{item.role === "assistant" && item.engine && <><small className="engine-label">Engine: {item.engine}{item.model ? " · " + item.model : ""}</small></>}</div></div>)}
+            {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong><p>{item.content}</p></div></div>)}
             {loading && messages[messages.length - 1]?.role !== "assistant" && <div className="thinking"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking…</span></div>}<div ref={messageEndRef}/>
           </div>
           <div className="composer-area">
