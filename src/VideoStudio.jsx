@@ -41,11 +41,22 @@ export default function VideoStudio() {
     setBusy(true);
     try{
       const response=await fetch("/api/video",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({prompt:prompt.trim(),duration:Number(duration),aspect_ratio:aspectRatio,style,image_url:imageUrl.trim()||undefined,character:characters[0]||undefined})});
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(payload.error||"Video generation could not start.");
+      let payload=await response.json().catch(()=>({}));
+      if(!response.ok && response.status!==202)throw new Error(payload.error||"Video generation could not start.");
+      if(!payload.request_id)throw new Error(payload.error||"fal.ai did not return a generation request ID.");
+      setNotice("Your video is in the generation queue…");
+      for(let attempt=0;attempt<60;attempt++){
+        await new Promise(resolve=>setTimeout(resolve,3000));
+        const statusResponse=await fetch("/api/media/status",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({request_id:payload.request_id,media_type:"video"})});
+        const statusPayload=await statusResponse.json().catch(()=>({}));
+        if(!statusResponse.ok && statusResponse.status!==202)throw new Error(statusPayload.error||"Could not retrieve video generation status.");
+        if(statusPayload.status==="COMPLETED" && statusPayload.video_url){payload=statusPayload;break}
+        setNotice(statusPayload.queue_position!=null?"Rendering your video… queue position "+statusPayload.queue_position:"Rendering your video…");
+        if(attempt===59)throw new Error("Your video is still processing. Please try again shortly; the request may continue on fal.ai.");
+      }
       setResult(payload);
-      if(payload.video_url){setProjects(old=>[{id:payload.id||crypto.randomUUID(),prompt:prompt.trim(),duration,aspectRatio,style,videoUrl:payload.video_url,createdAt:new Date().toISOString(),status:"Ready"},...old])}
-      else setNotice("Your video request was accepted. Check its generation status with your provider.");
+      if(payload.video_url){setProjects(old=>[{id:payload.request_id||crypto.randomUUID(),prompt:prompt.trim(),duration,aspectRatio,style,videoUrl:payload.video_url,createdAt:new Date().toISOString(),status:"Ready"},...old]);setNotice("Your video is ready.");}
+      else throw new Error("fal.ai completed the request but returned no video URL.");
     }catch(e){setError(e.message||"Could not connect to the video provider.")}
     finally{setBusy(false)}
   }
@@ -71,7 +82,7 @@ export default function VideoStudio() {
         {characters.length>0&&<div className="vs-character-selected">Character profile available: <strong>{characters[0].name}</strong></div>}
         {error&&<p className="vs-error" role="alert">{error}</p>}{notice&&<p className="vs-notice" role="status">{notice}</p>}
         <div className="vs-actions"><button className="vs-secondary" onClick={saveDraft}>Save brief</button><button className="vs-primary" onClick={generate} disabled={busy}>{busy?"Preparing…":"✦ Generate video"}</button></div>
-        <p className="vs-footnote">Video rendering requires a configured video-generation provider. Your saved briefs and character profiles stay in this browser.</p>
+        <p className="vs-footnote">Video rendering is powered by fal.ai and uses your connected account's available credits. Saved briefs and character profiles stay in this browser.</p>
       </div>
       <aside className="vs-preview"><div className="vs-preview-screen">{result?.video_url?<video src={result.video_url} controls playsInline/>:<div className="vs-preview-empty"><span>✦</span><strong>Your next scene starts here</strong><small>Video preview appears here after generation.</small></div>}</div><div className="vs-preview-meta"><span>VIDEO PREVIEW</span><strong>{aspectRatio} · {duration}s</strong></div></aside>
     </div>}
