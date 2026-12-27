@@ -590,99 +590,117 @@ export default {
     }
 
 
-    if (url.pathname === "/api/image") {
+    if (url.pathname === "/api/image" || url.pathname === "/api/video") {
+      const isVideo = url.pathname === "/api/video";
       if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
       const supabaseUrl = env.VITE_SUPABASE_URL;
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
       if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
       const auth = request.headers.get("Authorization") || "";
       const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-      if (!token) return Response.json({ error: "Please sign in to create images." }, { status: 401 });
+      if (!token) return Response.json({ error: isVideo ? "Please sign in to generate videos." : "Please sign in to create images." }, { status: 401 });
       try {
         const check = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
         if (!check.ok) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
         const raw = await request.text();
-        if (raw.length > 12000) return Response.json({ error: "The image request is too large." }, { status: 413 });
+        if (raw.length > (isVideo ? 20000 : 12000)) return Response.json({ error: "The media request is too large." }, { status: 413 });
         const body = JSON.parse(raw);
-        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 4000) : "";
-        const size = ["1024x1024", "1024x1536", "1536x1024"].includes(body.size) ? body.size : "1024x1024";
-        if (prompt.length < 8) return Response.json({ error: "Describe the image in at least eight characters." }, { status: 400 });
-        if (!env.IMAGE_GENERATION_API_URL || !env.IMAGE_GENERATION_API_KEY) {
-          return Response.json({ error: "Image Studio is ready, but no image-generation provider is connected. The owner must configure IMAGE_GENERATION_API_URL and IMAGE_GENERATION_API_KEY as Cloudflare Worker secrets." }, { status: 503 });
+        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, isVideo ? 5000 : 4000) : "";
+        if (prompt.length < (isVideo ? 12 : 8)) return Response.json({ error: isVideo ? "Please provide a more detailed video prompt." : "Describe the image in at least eight characters." }, { status: 400 });
+        if (!env.FAL_API_KEY) return Response.json({ error: "fal.ai is not connected yet. The owner must add the FAL_API_KEY Worker secret." }, { status: 503 });
+        const model = String(isVideo ? (env.FAL_VIDEO_MODEL || "bytedance/seedance-2.6/text-to-video") : (env.FAL_IMAGE_MODEL || "fal-ai/flux-2/flash")).trim();
+        if (!/^[a-z0-9-]+\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/i.test(model)) return Response.json({ error: "The configured fal.ai model ID is invalid." }, { status: 503 });
+        let input;
+        if (isVideo) {
+          const duration = Number(body.duration);
+          const aspect = ["16:9", "9:16", "1:1", "4:3"].includes(body.aspect_ratio) ? body.aspect_ratio : "16:9";
+          if (![5, 8, 10, 15].includes(duration)) return Response.json({ error: "Choose a supported video duration." }, { status: 400 });
+          input = {
+            prompt,
+            duration: String(duration),
+            aspect_ratio: aspect,
+            resolution: "720p",
+            generate_audio: true,
+            output_format: "mp4"
+          };
+        } else {
+          const size = ["1024x1024", "1024x1536", "1536x1024"].includes(body.size) ? body.size : "1024x1024";
+          const imageSize = size === "1024x1536" ? "portrait_4_3" : size === "1536x1024" ? "landscape_4_3" : "square_hd";
+          input = { prompt, image_size: imageSize, num_images: 1, enable_safety_checker: true };
         }
-        let providerUrl;
-        try { providerUrl = new URL(env.IMAGE_GENERATION_API_URL); } catch { return Response.json({ error: "The owner's image-generation endpoint is invalid." }, { status: 503 }); }
-        if (providerUrl.protocol !== "https:") return Response.json({ error: "The configured image-generation endpoint must use HTTPS." }, { status: 503 });
-        const providerResponse = await fetch(providerUrl.href, {
+        const submitted = await fetch("https://queue.fal.run/" + model, {
           method: "POST",
-          headers: { Authorization: "Bearer " + env.IMAGE_GENERATION_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ prompt, size, n: 1 }),
-          signal: AbortSignal.timeout(45000)
+          headers: { Authorization: "Key " + env.FAL_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(input),
+          signal: AbortSignal.timeout(25000)
         });
-        const providerText = await providerResponse.text();
-        if (providerText.length > 18_000_000) return Response.json({ error: "The image provider response exceeded the allowed size." }, { status: 502 });
-        let result;
-        try { result = JSON.parse(providerText); } catch { return Response.json({ error: "The image provider returned an unreadable response." }, { status: 502 }); }
-        if (!providerResponse.ok) return Response.json({ error: "The configured image provider could not complete this request. Check its configuration and account limits." }, { status: 502 });
-        const item = Array.isArray(result.data) ? result.data[0] : result;
-        const imageUrl = typeof item?.url === "string" ? item.url : typeof item?.image_url === "string" ? item.image_url : "";
-        const base64 = typeof item?.b64_json === "string" ? item.b64_json : typeof item?.image_base64 === "string" ? item.image_base64 : "";
-        if (!imageUrl && !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return Response.json({ error: "The image provider accepted the request but returned no supported image output." }, { status: 502 });
-        return Response.json({ image_url: imageUrl || "data:image/png;base64," + base64, prompt, size });
+        const submittedText = await submitted.text();
+        let queued;
+        try { queued = JSON.parse(submittedText); } catch { return Response.json({ error: "fal.ai returned an unreadable queue response." }, { status: 502 }); }
+        if (!submitted.ok || !queued.request_id || !queued.status_url || !queued.response_url) {
+          return Response.json({ error: String(queued.detail || queued.error || "fal.ai could not accept this generation request. Check your API key, model access and account credits.").slice(0, 400) }, { status: 502 });
+        }
+        return Response.json({
+          request_id: queued.request_id,
+          status: queued.status || "IN_QUEUE",
+          media_type: isVideo ? "video" : "image",
+          queue_position: queued.queue_position ?? null,
+          model
+        }, { status: 202 });
       } catch (error) {
-        return Response.json({ error: error?.name === "TimeoutError" ? "Image generation took too long. Please try again." : "The image-generation service encountered an error." }, { status: 500 });
+        return Response.json({ error: error?.name === "TimeoutError" ? "fal.ai took too long to accept the request. Please try again." : "The fal.ai generation service encountered an error." }, { status: 500 });
       }
     }
 
-    if (url.pathname === "/api/video") {
+    if (url.pathname === "/api/media/status") {
       if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
       const supabaseUrl = env.VITE_SUPABASE_URL;
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
       if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
       const auth = request.headers.get("Authorization") || "";
       const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-      if (!token) return Response.json({ error: "Please sign in to generate videos." }, { status: 401 });
+      if (!token) return Response.json({ error: "Please sign in to retrieve generated media." }, { status: 401 });
       try {
         const check = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
         if (!check.ok) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
         const raw = await request.text();
-        if (raw.length > 20000) return Response.json({ error: "The video request is too large." }, { status: 413 });
+        if (raw.length > 3000) return Response.json({ error: "The status request is too large." }, { status: 413 });
         const body = JSON.parse(raw);
-        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 5000) : "";
-        const duration = Number(body.duration);
-        const aspect = ["16:9", "9:16", "1:1", "4:3"].includes(body.aspect_ratio) ? body.aspect_ratio : "16:9";
-        if (prompt.length < 12) return Response.json({ error: "Please provide a more detailed video prompt." }, { status: 400 });
-        if (![5, 8, 10, 15].includes(duration)) return Response.json({ error: "Choose a supported video duration." }, { status: 400 });
-        if (!env.VIDEO_GENERATION_API_URL || !env.VIDEO_GENERATION_API_KEY) {
-          return Response.json({ error: "The video studio is ready, but no video-generation provider is connected yet. Add VIDEO_GENERATION_API_URL and VIDEO_GENERATION_API_KEY as Cloudflare runtime secrets after choosing a compatible provider." }, { status: 503 });
-        }
-        const providerResponse = await fetch(env.VIDEO_GENERATION_API_URL, {
-          method: "POST",
-          headers: { Authorization: "Bearer " + env.VIDEO_GENERATION_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            prompt, duration, aspect_ratio: aspect,
-            style: String(body.style || "Cinematic").slice(0, 60),
-            image_url: typeof body.image_url === "string" ? body.image_url.slice(0, 2000) : undefined,
-            character: body.character && typeof body.character === "object" ? {
-              name: String(body.character.name || "").slice(0, 100),
-              description: String(body.character.description || "").slice(0, 1000),
-              appearance: String(body.character.appearance || "").slice(0, 1000)
-            } : undefined
-          }),
-          signal: AbortSignal.timeout(25000)
+        const requestId = String(body.request_id || "");
+        const mediaType = body.media_type === "video" ? "video" : "image";
+        if (!/^[0-9a-f-]{36}$/i.test(requestId)) return Response.json({ error: "The generation request ID is invalid." }, { status: 400 });
+        if (!env.FAL_API_KEY) return Response.json({ error: "fal.ai is not connected." }, { status: 503 });
+        const model = String(mediaType === "video" ? (env.FAL_VIDEO_MODEL || "bytedance/seedance-2.6/text-to-video") : (env.FAL_IMAGE_MODEL || "fal-ai/flux-2/flash")).trim();
+        if (!/^[a-z0-9-]+\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/i.test(model)) return Response.json({ error: "The configured fal.ai model ID is invalid." }, { status: 503 });
+        const [owner, app] = model.split("/");
+        const base = "https://queue.fal.run/" + owner + "/" + app + "/requests/" + requestId;
+        const statusResponse = await fetch(base + "/status", {
+          headers: { Authorization: "Key " + env.FAL_API_KEY, Accept: "application/json" },
+          signal: AbortSignal.timeout(15000)
         });
-        const providerText = await providerResponse.text();
+        const statusText = await statusResponse.text();
+        let status;
+        try { status = JSON.parse(statusText); } catch { return Response.json({ error: "fal.ai returned an unreadable status response." }, { status: 502 }); }
+        if (!statusResponse.ok) return Response.json({ error: String(status.detail || "Could not retrieve the generation status from fal.ai.").slice(0, 300) }, { status: 502 });
+        if (status.status !== "COMPLETED") return Response.json({ status: status.status || "IN_PROGRESS", queue_position: status.queue_position ?? null }, { status: 202 });
+        const resultResponse = await fetch(base, {
+          headers: { Authorization: "Key " + env.FAL_API_KEY, Accept: "application/json" },
+          signal: AbortSignal.timeout(20000)
+        });
+        const resultText = await resultResponse.text();
         let result;
-        try { result = JSON.parse(providerText); } catch { return Response.json({ error: "The video provider returned an unreadable response." }, { status: 502 }); }
-        if (!providerResponse.ok) return Response.json({ error: String(result.error?.message || result.error || "The video provider could not accept this request.").slice(0, 300) }, { status: 502 });
-        return Response.json({
-          id: result.id || result.request_id || null,
-          status: result.status || "submitted",
-          video_url: result.video_url || result.output?.video_url || result.url || null,
-          provider_response: result.status || "Request accepted"
-        });
+        try { result = JSON.parse(resultText); } catch { return Response.json({ error: "fal.ai returned an unreadable generation result." }, { status: 502 }); }
+        if (!resultResponse.ok) return Response.json({ error: String(result.detail || "fal.ai could not retrieve the completed generation.").slice(0, 300) }, { status: 502 });
+        if (mediaType === "video") {
+          const videoUrl = result.video?.url || result.video_url || result.output?.video_url || result.url || "";
+          if (!videoUrl || !/^https:\/\//i.test(videoUrl)) return Response.json({ error: "fal.ai completed the request but returned no supported video URL." }, { status: 502 });
+          return Response.json({ status: "COMPLETED", media_type: "video", video_url: videoUrl, request_id: requestId });
+        }
+        const imageUrl = result.images?.[0]?.url || result.image?.url || result.image_url || "";
+        if (!imageUrl || !/^https:\/\//i.test(imageUrl)) return Response.json({ error: "fal.ai completed the request but returned no supported image URL." }, { status: 502 });
+        return Response.json({ status: "COMPLETED", media_type: "image", image_url: imageUrl, request_id: requestId });
       } catch (error) {
-        return Response.json({ error: error?.name === "TimeoutError" ? "The video provider took too long to respond. Please try again." : "The video generation service encountered an error." }, { status: 500 });
+        return Response.json({ error: error?.name === "TimeoutError" ? "Checking the generation status took too long. Please try again." : "Could not retrieve the generated media." }, { status: 500 });
       }
     }
 
