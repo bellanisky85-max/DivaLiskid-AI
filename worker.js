@@ -634,26 +634,87 @@ export default {
         const body = raw ? JSON.parse(raw) : {};
         const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 4000) : "";
         if (prompt.length < 8) return Response.json({ error: "Describe the image in at least eight characters." }, { status: 400 });
-        if (!env.AI || typeof env.AI.run !== "function") return Response.json({ error: "Cloudflare Workers AI is not connected to this Worker. Check the AI binding in Cloudflare settings." }, { status: 503 });
-        // FLUX.1 schnell runs through the existing Cloudflare AI binding.
-        // No fal.ai account, API key, paid queue, or third-party billing secret is used.
-        const generated = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
+        const model = "@cf/black-forest-labs/flux-1-schnell";
+        const requestId = request.headers.get("cf-ray") || request.headers.get("cf-request-id") || "";
+        const imageError = (status, errorCode, message, retryable = false) => Response.json({
+          error: message,
+          errorCode,
+          retryable,
+          provider: "Cloudflare Workers AI",
+          model,
+          ...(requestId ? { requestId } : {})
+        }, { status, headers: { "Cache-Control": "no-store" } });
+
+        if (!env.AI || typeof env.AI.run !== "function") {
+          return imageError(503, "IMAGE_AI_BINDING_MISSING",
+            "Image generation is not connected on the server. The owner needs to check the Cloudflare Workers AI binding.", false);
+        }
+
+        // FLUX.1 schnell uses the existing Cloudflare AI binding only.
+        // No fal.ai account, paid queue, or third-party billing secret is used.
+        const generated = await env.AI.run(model, {
           prompt,
           seed: Math.floor(Math.random() * 2147483647)
         });
         const encoded = typeof generated?.image === "string" ? generated.image : "";
-        if (!encoded) return Response.json({ error: "The free image model returned no image. Please try a shorter prompt or try again later." }, { status: 502 });
+        if (!encoded) {
+          console.error("[DivaLiskid image generation] Model returned no image", {
+            errorCode: "IMAGE_MODEL_EMPTY_RESULT", requestId, resultType: typeof generated
+          });
+          return imageError(502, "IMAGE_MODEL_EMPTY_RESULT",
+            "Cloudflare's image model responded but did not return an image. Please try again later.", true);
+        }
         return Response.json({
           image_data_url: "data:image/jpeg;charset=utf-8;base64," + encoded,
-          model: "@cf/black-forest-labs/flux-1-schnell",
+          model,
+          provider: "Cloudflare Workers AI",
           billing: "cloudflare-workers-ai-free-allocation"
         }, { headers: { "Cache-Control": "no-store" } });
       } catch (error) {
-        const message = String(error?.message || "");
-        if (/limit|quota|neuron|billing|exceed/i.test(message)) {
-          return Response.json({ error: "Today's Cloudflare AI free allowance may be exhausted. No paid provider was called. Please try again after the daily reset." }, { status: 429 });
+        const message = String(error?.message || error || "");
+        const statusCode = Number(error?.status || error?.statusCode || error?.httpStatus || 0);
+        const requestId = request.headers.get("cf-ray") || request.headers.get("cf-request-id") || "";
+        const lower = message.toLowerCase();
+
+        if (error?.name === "TimeoutError" || /timed?\s*out|deadline exceeded|timeout/i.test(message)) {
+          console.error("[DivaLiskid image generation] Timeout", { name: error?.name, status: statusCode, requestId });
+          return Response.json({
+            error: "Image generation took too long. Please try again.",
+            errorCode: "IMAGE_REQUEST_TIMEOUT", retryable: true, provider: "Cloudflare Workers AI",
+            model: "@cf/black-forest-labs/flux-1-schnell", ...(requestId ? { requestId } : {})
+          }, { status: 504, headers: { "Cache-Control": "no-store" } });
         }
-        return Response.json({ error: error?.name === "TimeoutError" ? "Free image generation took too long. Please try again." : "Free image generation is temporarily unavailable. Please try again later." }, { status: 502 });
+
+        if (/quota|neuron|billing|exceed|daily.?limit|insufficient.{0,20}(credit|balance)|rate.?limit|too many requests|limit reached|http.?429/.test(lower) || statusCode === 429) {
+          console.error("[DivaLiskid image generation] Quota or rate limit", { status: statusCode, name: error?.name, message: message.slice(0, 400), requestId });
+          return Response.json({
+            error: "Cloudflare has limited this image request. Your shared free AI allowance may be exhausted or rate-limited. No paid provider was called. Try again after the daily allowance resets.",
+            errorCode: "IMAGE_FREE_ALLOWANCE_OR_RATE_LIMIT", retryable: true,
+            provider: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-1-schnell",
+            ...(requestId ? { requestId } : {})
+          }, { status: 429, headers: { "Cache-Control": "no-store" } });
+        }
+
+        if (/model.{0,30}(not found|unknown|invalid|unsupported)|unknown model|model not available/.test(lower) || statusCode === 404) {
+          console.error("[DivaLiskid image generation] Model configuration error", { status: statusCode, name: error?.name, message: message.slice(0, 400), requestId });
+          return Response.json({
+            error: "Cloudflare could not find or run the configured image model. The owner needs to check the model availability and Workers AI access.",
+            errorCode: "IMAGE_MODEL_UNAVAILABLE", retryable: false,
+            provider: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-1-schnell",
+            ...(requestId ? { requestId } : {})
+          }, { status: 502, headers: { "Cache-Control": "no-store" } });
+        }
+
+        console.error("[DivaLiskid image generation] Unexpected provider failure", {
+          name: error?.name || "Error", status: statusCode || null,
+          message: message.slice(0, 500), requestId
+        });
+        return Response.json({
+          error: "Cloudflare's image service returned an unexpected error. Please try again. If it continues, share the diagnostic code with the app owner.",
+          errorCode: "IMAGE_PROVIDER_UNEXPECTED_ERROR", retryable: true,
+          provider: "Cloudflare Workers AI", model: "@cf/black-forest-labs/flux-1-schnell",
+          ...(requestId ? { requestId } : {})
+        }, { status: 502, headers: { "Cache-Control": "no-store" } });
       }
     }
 
