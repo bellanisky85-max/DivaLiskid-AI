@@ -589,6 +589,51 @@ export default {
       }
     }
 
+
+    if (url.pathname === "/api/image") {
+      if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
+      const supabaseUrl = env.VITE_SUPABASE_URL;
+      const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
+      if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
+      const auth = request.headers.get("Authorization") || "";
+      const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+      if (!token) return Response.json({ error: "Please sign in to create images." }, { status: 401 });
+      try {
+        const check = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
+        if (!check.ok) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
+        const raw = await request.text();
+        if (raw.length > 12000) return Response.json({ error: "The image request is too large." }, { status: 413 });
+        const body = JSON.parse(raw);
+        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 4000) : "";
+        const size = ["1024x1024", "1024x1536", "1536x1024"].includes(body.size) ? body.size : "1024x1024";
+        if (prompt.length < 8) return Response.json({ error: "Describe the image in at least eight characters." }, { status: 400 });
+        if (!env.IMAGE_GENERATION_API_URL || !env.IMAGE_GENERATION_API_KEY) {
+          return Response.json({ error: "Image Studio is ready, but no image-generation provider is connected. The owner must configure IMAGE_GENERATION_API_URL and IMAGE_GENERATION_API_KEY as Cloudflare Worker secrets." }, { status: 503 });
+        }
+        let providerUrl;
+        try { providerUrl = new URL(env.IMAGE_GENERATION_API_URL); } catch { return Response.json({ error: "The owner's image-generation endpoint is invalid." }, { status: 503 }); }
+        if (providerUrl.protocol !== "https:") return Response.json({ error: "The configured image-generation endpoint must use HTTPS." }, { status: 503 });
+        const providerResponse = await fetch(providerUrl.href, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + env.IMAGE_GENERATION_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ prompt, size, n: 1 }),
+          signal: AbortSignal.timeout(45000)
+        });
+        const providerText = await providerResponse.text();
+        if (providerText.length > 18_000_000) return Response.json({ error: "The image provider response exceeded the allowed size." }, { status: 502 });
+        let result;
+        try { result = JSON.parse(providerText); } catch { return Response.json({ error: "The image provider returned an unreadable response." }, { status: 502 }); }
+        if (!providerResponse.ok) return Response.json({ error: "The configured image provider could not complete this request. Check its configuration and account limits." }, { status: 502 });
+        const item = Array.isArray(result.data) ? result.data[0] : result;
+        const imageUrl = typeof item?.url === "string" ? item.url : typeof item?.image_url === "string" ? item.image_url : "";
+        const base64 = typeof item?.b64_json === "string" ? item.b64_json : typeof item?.image_base64 === "string" ? item.image_base64 : "";
+        if (!imageUrl && !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return Response.json({ error: "The image provider accepted the request but returned no supported image output." }, { status: 502 });
+        return Response.json({ image_url: imageUrl || "data:image/png;base64," + base64, prompt, size });
+      } catch (error) {
+        return Response.json({ error: error?.name === "TimeoutError" ? "Image generation took too long. Please try again." : "The image-generation service encountered an error." }, { status: 500 });
+      }
+    }
+
     if (url.pathname === "/api/video") {
       if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
       const supabaseUrl = env.VITE_SUPABASE_URL;
