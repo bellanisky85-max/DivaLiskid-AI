@@ -27,39 +27,25 @@ export default function ImageStudio() {
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify({ prompt: prompt.trim(), size })
       });
-      let payload = await response.json().catch(() => ({}));
-      if (!response.ok && response.status !== 202) throw new Error(payload.error || "Image generation could not start.");
-      if (!payload.request_id) throw new Error(payload.error || "fal.ai did not return a generation request ID.");
-      setNotice("Your image is in the generation queue…");
-      for (let attempt = 0; attempt < 60; attempt++) {
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        const statusResponse = await fetch("/api/media/status", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-          body: JSON.stringify({ request_id: payload.request_id, media_type: "image" })
-        });
-        const statusPayload = await statusResponse.json().catch(() => ({}));
-        if (!statusResponse.ok && statusResponse.status !== 202) throw new Error(statusPayload.error || "Could not retrieve image generation status.");
-        if (statusPayload.status === "COMPLETED" && statusPayload.image_url) { payload = statusPayload; break; }
-        setNotice(statusPayload.queue_position != null ? "Generating your image… queue position " + statusPayload.queue_position : "Generating your image…");
-        if (attempt === 59) throw new Error("Your image is still processing. Please try again shortly; the request may continue on fal.ai.");
-      }
-      if (!payload.image_url) throw new Error("The image service returned no image.");
-      setImage(payload.image_url);
-      const item = { id: crypto.randomUUID(), prompt: prompt.trim(), size, createdAt: new Date().toISOString(), imageUrl: payload.image_url };
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Free image generation could not complete.");
+      if (!payload.image_data_url?.startsWith("data:image/")) throw new Error("The image model returned no usable image.");
+      setImage(payload.image_data_url);
+      const item = { id: crypto.randomUUID(), prompt: prompt.trim(), size, createdAt: new Date().toISOString() };
       setHistory(old => {
         const next = [item, ...old].slice(0, 12);
         try { localStorage.setItem("divaliskid-image-history", JSON.stringify(next)); } catch {}
         return next;
       });
-      setNotice("Your image was generated.");
+      setNotice("Your image is ready. Generated with the Cloudflare free daily AI allowance.");
     } catch (e) {
-      setError(e.message || "Could not connect to the image provider.");
+      setError(e.message || "Free image generation is temporarily unavailable.");
     } finally { setBusy(false); }
   }
 
   return <section className="image-studio">
-    <header className="is-heading"><div><div className="is-eyebrow">DIVALISKID AI · CREATIVE WORKSPACE</div><h1>AI Image Studio</h1><p>Turn a detailed idea into an original image.</p></div><span className="is-mark">✧</span></header>
+    <header className="is-heading"><div><div className="is-eyebrow">DIVALISKID AI · CREATIVE WORKSPACE</div><h1>AI Image Studio</h1><p>Create original images without a fal.ai account or paid media credits.</p></div><span className="is-mark">✧</span></header>
+    <div className="is-free-note"><strong>Free image generation</strong><span>Uses Cloudflare's shared free daily AI allowance. Daily limits apply; if the allowance runs out, generation pauses until it resets. No paid fallback.</span></div>
     <div className="is-layout">
       <div className="is-editor">
         <label htmlFor="is-prompt">Describe the image you want</label>
@@ -67,12 +53,12 @@ export default function ImageStudio() {
         <div className="is-field"><label htmlFor="is-size">Image format</label><select id="is-size" value={size} onChange={e => setSize(e.target.value)}><option value="1024x1024">Square · 1:1</option><option value="1536x1024">Landscape · 3:2</option><option value="1024x1536">Portrait · 2:3</option></select></div>
         {error && <p className="is-error" role="alert">{error}</p>}
         {notice && <p className="is-notice" role="status">{notice}</p>}
-        <button className="is-generate" onClick={generate} disabled={busy}>{busy ? "Creating image…" : "✧ Generate image"}</button>
-        <p className="is-footnote">Image generation is powered by fal.ai. Generation uses your connected account's available credits.</p>
+        <button className="is-generate" onClick={generate} disabled={busy}>{busy ? "Creating image…" : "✧ Generate free image"}</button>
+        <p className="is-footnote">No fal.ai key, subscription or paid API is used by this studio. Free usage is subject to Cloudflare's daily allowance.</p>
       </div>
       <div className="is-preview">
         <div className="is-preview-frame">{image ? <img src={image} alt="AI-generated result"/> : <div className="is-empty"><span>✧</span><strong>Your image will appear here</strong><small>Write a prompt and generate to see the result.</small></div>}</div>
-        {image && <a className="is-open-image" href={image} target="_blank" rel="noreferrer">Open full image ↗</a>}
+        {image && <a className="is-open-image" href={image} download="divaliskid-ai-image.jpg">Save image</a>}
       </div>
     </div>
     {history.length > 0 && <section className="is-history"><h2>Recent image prompts</h2>{history.map(item => <article key={item.id}><span>{item.prompt}</span><small>{new Date(item.createdAt).toLocaleString()}</small></article>)}</section>}

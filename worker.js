@@ -590,117 +590,45 @@ export default {
     }
 
 
-    if (url.pathname === "/api/image" || url.pathname === "/api/video") {
-      const isVideo = url.pathname === "/api/video";
+    if (url.pathname === "/api/image") {
       if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
       const supabaseUrl = env.VITE_SUPABASE_URL;
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
       if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
       const auth = request.headers.get("Authorization") || "";
       const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-      if (!token) return Response.json({ error: isVideo ? "Please sign in to generate videos." : "Please sign in to create images." }, { status: 401 });
+      if (!token) return Response.json({ error: "Please sign in to create images." }, { status: 401 });
       try {
-        const check = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
+        const check = await fetch(supabaseUrl + "/auth/v1/user", {
+          headers: { apikey: supabaseKey, Authorization: "Bearer " + token },
+          signal: AbortSignal.timeout(12000)
+        });
         if (!check.ok) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
         const raw = await request.text();
-        if (raw.length > (isVideo ? 20000 : 12000)) return Response.json({ error: "The media request is too large." }, { status: 413 });
-        const body = JSON.parse(raw);
-        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, isVideo ? 5000 : 4000) : "";
-        if (prompt.length < (isVideo ? 12 : 8)) return Response.json({ error: isVideo ? "Please provide a more detailed video prompt." : "Describe the image in at least eight characters." }, { status: 400 });
-        if (!env.FAL_API_KEY) return Response.json({ error: "fal.ai is not connected yet. The owner must add the FAL_API_KEY Worker secret." }, { status: 503 });
-        const model = String(isVideo ? (env.FAL_VIDEO_MODEL || "bytedance/seedance-2.6/text-to-video") : (env.FAL_IMAGE_MODEL || "fal-ai/flux-2/flash")).trim();
-        if (!/^[a-z0-9-]+\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/i.test(model)) return Response.json({ error: "The configured fal.ai model ID is invalid." }, { status: 503 });
-        let input;
-        if (isVideo) {
-          const duration = Number(body.duration);
-          const aspect = ["16:9", "9:16", "1:1", "4:3"].includes(body.aspect_ratio) ? body.aspect_ratio : "16:9";
-          if (![5, 8, 10, 15].includes(duration)) return Response.json({ error: "Choose a supported video duration." }, { status: 400 });
-          input = {
-            prompt,
-            duration: String(duration),
-            aspect_ratio: aspect,
-            resolution: "720p",
-            generate_audio: true,
-            output_format: "mp4"
-          };
-        } else {
-          const size = ["1024x1024", "1024x1536", "1536x1024"].includes(body.size) ? body.size : "1024x1024";
-          const imageSize = size === "1024x1536" ? "portrait_4_3" : size === "1536x1024" ? "landscape_4_3" : "square_hd";
-          input = { prompt, image_size: imageSize, num_images: 1, enable_safety_checker: true };
-        }
-        const submitted = await fetch("https://queue.fal.run/" + model, {
-          method: "POST",
-          headers: { Authorization: "Key " + env.FAL_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify(input),
-          signal: AbortSignal.timeout(25000)
+        if (raw.length > 12000) return Response.json({ error: "The image request is too large." }, { status: 413 });
+        const body = raw ? JSON.parse(raw) : {};
+        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 4000) : "";
+        if (prompt.length < 8) return Response.json({ error: "Describe the image in at least eight characters." }, { status: 400 });
+        if (!env.AI || typeof env.AI.run !== "function") return Response.json({ error: "Cloudflare Workers AI is not connected to this Worker. Check the AI binding in Cloudflare settings." }, { status: 503 });
+        // FLUX.1 schnell runs through the existing Cloudflare AI binding.
+        // No fal.ai account, API key, paid queue, or third-party billing secret is used.
+        const generated = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
+          prompt,
+          seed: Math.floor(Math.random() * 2147483647)
         });
-        const submittedText = await submitted.text();
-        let queued;
-        try { queued = JSON.parse(submittedText); } catch { return Response.json({ error: "fal.ai returned an unreadable queue response." }, { status: 502 }); }
-        if (!submitted.ok || !queued.request_id || !queued.status_url || !queued.response_url) {
-          return Response.json({ error: String(queued.detail || queued.error || "fal.ai could not accept this generation request. Check your API key, model access and account credits.").slice(0, 400) }, { status: 502 });
-        }
+        const encoded = typeof generated?.image === "string" ? generated.image : "";
+        if (!encoded) return Response.json({ error: "The free image model returned no image. Please try a shorter prompt or try again later." }, { status: 502 });
         return Response.json({
-          request_id: queued.request_id,
-          status: queued.status || "IN_QUEUE",
-          media_type: isVideo ? "video" : "image",
-          queue_position: queued.queue_position ?? null,
-          model
-        }, { status: 202 });
+          image_data_url: "data:image/jpeg;charset=utf-8;base64," + encoded,
+          model: "@cf/black-forest-labs/flux-1-schnell",
+          billing: "cloudflare-workers-ai-free-allocation"
+        }, { headers: { "Cache-Control": "no-store" } });
       } catch (error) {
-        return Response.json({ error: error?.name === "TimeoutError" ? "fal.ai took too long to accept the request. Please try again." : "The fal.ai generation service encountered an error." }, { status: 500 });
-      }
-    }
-
-    if (url.pathname === "/api/media/status") {
-      if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
-      const supabaseUrl = env.VITE_SUPABASE_URL;
-      const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
-      if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
-      const auth = request.headers.get("Authorization") || "";
-      const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-      if (!token) return Response.json({ error: "Please sign in to retrieve generated media." }, { status: 401 });
-      try {
-        const check = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
-        if (!check.ok) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
-        const raw = await request.text();
-        if (raw.length > 3000) return Response.json({ error: "The status request is too large." }, { status: 413 });
-        const body = JSON.parse(raw);
-        const requestId = String(body.request_id || "");
-        const mediaType = body.media_type === "video" ? "video" : "image";
-        if (!/^[0-9a-f-]{36}$/i.test(requestId)) return Response.json({ error: "The generation request ID is invalid." }, { status: 400 });
-        if (!env.FAL_API_KEY) return Response.json({ error: "fal.ai is not connected." }, { status: 503 });
-        const model = String(mediaType === "video" ? (env.FAL_VIDEO_MODEL || "bytedance/seedance-2.6/text-to-video") : (env.FAL_IMAGE_MODEL || "fal-ai/flux-2/flash")).trim();
-        if (!/^[a-z0-9-]+\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/i.test(model)) return Response.json({ error: "The configured fal.ai model ID is invalid." }, { status: 503 });
-        const [owner, app] = model.split("/");
-        const base = "https://queue.fal.run/" + owner + "/" + app + "/requests/" + requestId;
-        const statusResponse = await fetch(base + "/status", {
-          headers: { Authorization: "Key " + env.FAL_API_KEY, Accept: "application/json" },
-          signal: AbortSignal.timeout(15000)
-        });
-        const statusText = await statusResponse.text();
-        let status;
-        try { status = JSON.parse(statusText); } catch { return Response.json({ error: "fal.ai returned an unreadable status response." }, { status: 502 }); }
-        if (!statusResponse.ok) return Response.json({ error: String(status.detail || "Could not retrieve the generation status from fal.ai.").slice(0, 300) }, { status: 502 });
-        if (status.status !== "COMPLETED") return Response.json({ status: status.status || "IN_PROGRESS", queue_position: status.queue_position ?? null }, { status: 202 });
-        const resultResponse = await fetch(base, {
-          headers: { Authorization: "Key " + env.FAL_API_KEY, Accept: "application/json" },
-          signal: AbortSignal.timeout(20000)
-        });
-        const resultText = await resultResponse.text();
-        let result;
-        try { result = JSON.parse(resultText); } catch { return Response.json({ error: "fal.ai returned an unreadable generation result." }, { status: 502 }); }
-        if (!resultResponse.ok) return Response.json({ error: String(result.detail || "fal.ai could not retrieve the completed generation.").slice(0, 300) }, { status: 502 });
-        if (mediaType === "video") {
-          const videoUrl = result.video?.url || result.video_url || result.output?.video_url || result.url || "";
-          if (!videoUrl || !/^https:\/\//i.test(videoUrl)) return Response.json({ error: "fal.ai completed the request but returned no supported video URL." }, { status: 502 });
-          return Response.json({ status: "COMPLETED", media_type: "video", video_url: videoUrl, request_id: requestId });
+        const message = String(error?.message || "");
+        if (/limit|quota|neuron|billing|exceed/i.test(message)) {
+          return Response.json({ error: "Today's Cloudflare AI free allowance may be exhausted. No paid provider was called. Please try again after the daily reset." }, { status: 429 });
         }
-        const imageUrl = result.images?.[0]?.url || result.image?.url || result.image_url || "";
-        if (!imageUrl || !/^https:\/\//i.test(imageUrl)) return Response.json({ error: "fal.ai completed the request but returned no supported image URL." }, { status: 502 });
-        return Response.json({ status: "COMPLETED", media_type: "image", image_url: imageUrl, request_id: requestId });
-      } catch (error) {
-        return Response.json({ error: error?.name === "TimeoutError" ? "Checking the generation status took too long. Please try again." : "Could not retrieve the generated media." }, { status: 500 });
+        return Response.json({ error: error?.name === "TimeoutError" ? "Free image generation took too long. Please try again." : "Free image generation is temporarily unavailable. Please try again later." }, { status: 502 });
       }
     }
 
