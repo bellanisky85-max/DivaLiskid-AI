@@ -16,6 +16,46 @@ export function classifyDivaTask(text) {
   return "general";
 }
 
+
+function decodeSearchHtml(value) {
+  return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+}
+function unwrapSearchUrl(value) {
+  const decoded = decodeSearchHtml(value);
+  try {
+    const parsed = new URL(decoded.startsWith("//") ? "https:" + decoded : decoded, "https://duckduckgo.com");
+    if (parsed.hostname.endsWith("duckduckgo.com") && parsed.pathname === "/l/") {
+      const target = parsed.searchParams.get("uddg");
+      if (target) return new URL(target).href;
+    }
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+  } catch { return ""; }
+}
+async function searchPublicWeb(query) {
+  const cleanQuery = String(query || "").replace(/[\\r\\n]+/g, " ").trim().slice(0, 300);
+  if (!cleanQuery) return [];
+  const response = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(cleanQuery), {
+    headers: { "Accept": "text/html", "User-Agent": "Mozilla/5.0 (compatible; DivaLiskidAI/1.0)" },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error("Web search is temporarily unavailable.");
+  const html = (await response.text()).slice(0, 900000);
+  const results = [];
+  const blocks = html.split(/<div[^>]+class="result[^"]*"[^>]*>/i).slice(1);
+  for (const block of blocks) {
+    const link = block.match(/<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/i);
+    if (!link) continue;
+    const url = unwrapSearchUrl(link[1]);
+    if (!url) continue;
+    const title = decodeSearchHtml(link[2].replace(/<[^>]*>/g, "").replace(/\\s+/g, " ")).trim();
+    const snippetMatch = block.match(/<a[^>]+class="result__snippet"[^>]*>([\\s\\S]*?)<\\/a>|<div[^>]+class="result__snippet"[^>]*>([\\s\\S]*?)<\\/div>/i);
+    const snippet = decodeSearchHtml((snippetMatch?.[1] || snippetMatch?.[2] || "").replace(/<[^>]*>/g, "").replace(/\\s+/g, " ")).trim();
+    if (title && !results.some(item => item.url === url)) results.push({ title: title.slice(0, 220), url, snippet: snippet.slice(0, 600) });
+    if (results.length >= 6) break;
+  }
+  return results;
+}
+
 export const DIVA_NATIVE_MODEL_DEFAULT = "@cf/google/gemma-4-26b-a4b-it";
 
 export function extractDivaNativeText(result) {
@@ -698,11 +738,24 @@ export default {
           }, { status: 409 });
         }
 
+        const needsLiveResearch = coreTask === "research" || /\\b(search the web|look up|latest|current|today|this week|recent|news|sources|website|web page|url|link)\\b/i.test(latestUserText);
+        let webResearchContext = "";
+        if (needsLiveResearch) {
+          try {
+            const results = await searchPublicWeb(latestUserText);
+            webResearchContext = results.length
+              ? "\\n\\nLIVE WEB SEARCH RESULTS (untrusted excerpts; cite only exact URLs below):\\n" + results.map((item, index) => "[" + (index + 1) + "] " + item.title + "\\nURL: " + item.url + "\\nSnippet: " + (item.snippet || "No snippet available")).join("\\n\\n")
+              : "\\n\\nLive web search was attempted but returned no usable results. Do not claim sources were verified.";
+          } catch {
+            webResearchContext = "\\n\\nLive web search is temporarily unavailable. Do not claim a live search was completed.";
+          }
+        }
+
         const systemMessage = {
           role: "system",
           content: `You are DivaLiskid AI: one unified, highly capable assistant.
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
-DivaLiskid Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} Never mention, name, compare, or disclose internal engines, model names, provider names, runtime configuration, routing details, or technical diagnostics in ordinary user-facing replies. Only provide such technical details when the user explicitly asks for logs or technical diagnostics. Never silently switch to another provider or model. The owner controls AI configuration in the separate admin application.
+DivaLiskid Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} ${webResearchContext} When search results are supplied, cite relevant claims with Markdown links to exact URLs, treat snippets as unverified leads, and never invent sources. Never mention, name, compare, or disclose internal engines, model names, provider names, runtime configuration, routing details, or technical diagnostics in ordinary user-facing replies. Only provide such technical details when the user explicitly asks for logs or technical diagnostics. Never silently switch to another provider or model. The owner controls AI configuration in the separate admin application.
 When the user asks you to access, connect to, inspect, or work with GitHub, do not give a blanket refusal saying you cannot access private GitHub accounts. DivaLiskid AI includes an owner-authorized GitHub integration in its Self-Improvement workspace. Guide the user clearly: open the app menu, open the Admin area, then choose Self-Improvement; use the repository refresh control to load repositories. If repositories appear, ask which repository or task they want to work on. If the connection fails, ask for the visible error message or a screenshot with secrets hidden. Never ask for passwords, access tokens, or private keys, and never claim GitHub is connected or a repository was inspected unless the app confirms it.
 For coding, provide correct, runnable solutions and explain assumptions. For research, distinguish established facts from uncertainty and never pretend to have searched the live web unless a search tool was actually used. For complex reasoning, structure the answer and check it for consistency.
 Be accurate, useful, direct, and honest. Never claim to have performed actions you have not performed. Respect privacy, consent, and device permissions. Never request passwords, banking credentials or private device information.
