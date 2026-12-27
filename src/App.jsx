@@ -8,6 +8,7 @@ import AdminDashboard from "./AdminDashboard.jsx";
 import FeatureHub from "./FeatureHub.jsx";
 import FeatureSuite from "./FeatureSuite.jsx";
 import VideoStudio from "./VideoStudio.jsx";
+import ImageStudio from "./ImageStudio.jsx";
 import PhoneAccess from "./PhoneAccess.jsx";
 import Settings from "./Settings.jsx";
 import { listConversations, loadConversation, createConversation, appendConversationMessage } from "./cloudData.js";
@@ -58,7 +59,7 @@ const tools = [
   { name: "My Account", icon: "●", group: "MORE SERVICES" },
   { name: "Settings", icon: "⚙", group: "MORE SERVICES" }
 ];
-const suitePages = ["Feature Center","AI Agents","Coding & App Builder","Project Studio","Translation","Learning Studio","Creative Writing","Audio & Music Studio","Documents & PDF","Publishing Studio","Android App Awareness","Screen Activity","AI Image Studio","AI Memory","Marketplace","Finance & Wallet","Power Research","Coding","Creative Studio","Audio Studio","Documents","Publishing","Phone Assistant"];
+const suitePages = ["Feature Center","AI Agents","Coding & App Builder","Project Studio","Translation","Learning Studio","Creative Writing","Audio & Music Studio","Documents & PDF","Publishing Studio","Android App Awareness","Screen Activity","AI Memory","Marketplace","Finance & Wallet","Power Research","Coding","Creative Studio","Audio Studio","Documents","Publishing","Phone Assistant"];
 
 function App() {
   const [page, setPage] = useState("AI Chat");
@@ -475,13 +476,14 @@ function App() {
 
         {page === "Browser" && <Browser/>}
         {page === "AI Video Studio" && <VideoStudio/>}
+        {page === "AI Image Studio" && <ImageStudio/>}
         {suitePages.includes(page) && <FeatureSuite feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }}/>}
         {page === "Phone Access" && <PhoneAccess/>}
         {page === "Wallet" && <Wallet/>}
         {page === "Admin Dashboard" && canViewAdmin && <AdminDashboard design={design}/>}
         {page === "Settings" && <Settings session={session} onSignOut={signOut} design={design} onDesignChange={next => setDesign(current => ({ ...current, ...next }))} onOpenPhoneAccess={() => setPage("Phone Access")}/>}
         {page === "My Account" && <section className="feature-panel"><h1>My Account</h1><p>Email: {session.user.email}</p><p>Account created: {new Date(session.user.created_at).toLocaleDateString()}</p><button onClick={() => setPage("Phone Verification")}>Verify phone number</button><button className="secondary-feature-button" onClick={() => setPage("Wallet")}>Open Wallet</button></section>}
-        {page !== "AI Chat" && page !== "Dashboard" && page !== "AI Video Studio" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && page !== "Settings" && page !== "Phone Access" && !suitePages.includes(page) && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }} onOpenPhoneAccess={() => { setPage("Phone Access"); setSidebarOpen(false); }}/>} 
+        {page !== "AI Chat" && page !== "Dashboard" && page !== "AI Video Studio" && page !== "AI Image Studio" && page !== "Browser" && page !== "Wallet" && page !== "Admin Dashboard" && page !== "My Account" && page !== "Settings" && page !== "Phone Access" && !suitePages.includes(page) && <FeatureHub feature={page} onOpenChat={prompt => { setMessage("Help me with " + prompt + ": "); setPage("AI Chat"); setSidebarOpen(false); }} onOpenPhoneAccess={() => { setPage("Phone Access"); setSidebarOpen(false); }}/>} 
       </main>
     </div>
 
