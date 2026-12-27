@@ -218,7 +218,7 @@ function App() {
       let imageDataUrl = "";
       try { textContent = await extractAttachmentText(file); }
       catch { setError("Saved " + file.name + ", but its text could not be extracted."); }
-      if (/^image\\/(png|jpeg|webp|gif)$/i.test(file.type) && file.size <= 5 * 1024 * 1024) {
+      if (/^image\\/(png|jpeg|webp|gif)$/i.test(file.type) && file.size <= 2 * 1024 * 1024) {
         imageDataUrl = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result || ""));
@@ -226,7 +226,7 @@ function App() {
           reader.readAsDataURL(file);
         }).catch(() => "");
       } else if (file.type.startsWith("image/")) {
-        setError(file.name + " was saved, but image understanding supports images up to 5 MB each.");
+        setError(file.name + " was saved, but image understanding supports images up to 2 MB each.");
       }
       added.push({ id: path, name: file.name, size: file.size, type: file.type, textContent, imageDataUrl });
     }
