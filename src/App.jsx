@@ -242,7 +242,9 @@ function App() {
     if ((!text && pendingFiles.length === 0) || loading || !session) return;
     const context = pendingFiles.map(file => file.textContent
       ? "\n\n[Extracted text from attached file: " + file.name + "]\n" + file.textContent
-      : "\n\n[Attached file saved privately: " + file.name + ". This file type is stored but its contents are not readable by the AI yet.]").join("").slice(0, 6000);
+      : file.imageDataUrl
+        ? "\n\n[Image attached: " + file.name + ". Please inspect and discuss its visual contents.]"
+        : "\n\n[Attached file saved privately: " + file.name + ". This file type is stored but its contents are not readable by the AI yet.]").join("").slice(0, 6000);
     const userContent = (text || "Please see my attached file(s).") + context;
     const imageAttachments = pendingFiles.filter(file => file.imageDataUrl).map(file => ({
       name: file.name, mimeType: file.type, dataUrl: file.imageDataUrl
