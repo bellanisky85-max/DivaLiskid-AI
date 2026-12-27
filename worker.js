@@ -70,6 +70,31 @@ export function divaNativeModelName(configuredModel) {
   return model && /^@cf\/[a-z0-9._/-]+$/i.test(model) ? model : DIVA_NATIVE_MODEL_DEFAULT;
 }
 
+function divaModelCapabilityContext(env, selectedRuntimeModel) {
+  const nativeChatModel = divaNativeModelName(env.DIVA_NATIVE_MODEL);
+  const selectedSource = String(selectedRuntimeModel?.source || "");
+  const selectedModel = String(selectedRuntimeModel?.model || "");
+  const selectedName = String(selectedRuntimeModel?.name || "");
+  const modelLabel = selectedName || selectedModel || "not selected";
+  const providers = [
+    "Cloudflare Workers AI: " + (env.AI && typeof env.AI.run === "function" ? "connected through the Worker AI binding" : "not available on this Worker") +
+      "; DivaLiskid Native Engine chat model: " + nativeChatModel +
+      "; image generation model: @cf/black-forest-labs/flux-1-schnell.",
+    "Google AI Studio (Gemini API): " + (env.GEMINI_API_KEY ? "API key is configured on this Worker" : "API key is not configured on this Worker") +
+      (selectedSource === "gemini_env" ? "; currently owner-selected chat model: " + modelLabel : "; no Gemini model is currently selected for chat."),
+    "OpenRouter: " + (env.OPENROUTER_API_KEY ? "API key is configured on this Worker" : "API key is not configured on this Worker") +
+      (selectedSource === "openrouter_env" ? "; currently owner-selected chat model: " + modelLabel : "; no OpenRouter model is currently selected for chat."),
+    "Video generation: this build does not currently use a dedicated AI text-to-video model. Video Studio creates a still image with @cf/black-forest-labs/flux-1-schnell and exports a camera-motion WebM locally in the browser using Canvas and MediaRecorder. Describe this as image-based motion video, not full AI-generated video."
+  ];
+  if (selectedRuntimeModel && selectedSource === "cloudflare_workers_ai") {
+    providers.push("Currently owner-selected chat model: " + modelLabel + " (" + selectedModel + ") via Cloudflare Workers AI.");
+  } else if (!selectedRuntimeModel) {
+    providers.push("Current chat route: DivaLiskid Native Engine using Cloudflare Workers AI model " + nativeChatModel + ".");
+  }
+  return "VERIFIED DIVALISKID MODEL AND PROVIDER CAPABILITIES (never reveal keys or secret values):\n- " + providers.join("\n- ") +
+    "\nAll configured integrations are available for owner-controlled selection, but do not claim that all providers execute the same request simultaneously. Chat uses the single model selected by the owner; there is no silent provider fallback. If the user explicitly asks which models/providers are connected or what generates images/videos, answer from this capability list and distinguish a configured key from a successfully tested provider.";
+}
+
 function divaTaskGuidance(task) {
   const guidance = {
     coding: "CODING WORKFLOW: clarify essential requirements; inspect supplied code; propose safe changes; provide runnable code and tests. Never claim repository edits or deployment unless tools actually performed them. Require approval before changing live production code.",
@@ -590,117 +615,45 @@ export default {
     }
 
 
-    if (url.pathname === "/api/image" || url.pathname === "/api/video") {
-      const isVideo = url.pathname === "/api/video";
+    if (url.pathname === "/api/image") {
       if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
       const supabaseUrl = env.VITE_SUPABASE_URL;
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
       if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
       const auth = request.headers.get("Authorization") || "";
       const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-      if (!token) return Response.json({ error: isVideo ? "Please sign in to generate videos." : "Please sign in to create images." }, { status: 401 });
+      if (!token) return Response.json({ error: "Please sign in to create images." }, { status: 401 });
       try {
-        const check = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
+        const check = await fetch(supabaseUrl + "/auth/v1/user", {
+          headers: { apikey: supabaseKey, Authorization: "Bearer " + token },
+          signal: AbortSignal.timeout(12000)
+        });
         if (!check.ok) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
         const raw = await request.text();
-        if (raw.length > (isVideo ? 20000 : 12000)) return Response.json({ error: "The media request is too large." }, { status: 413 });
-        const body = JSON.parse(raw);
-        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, isVideo ? 5000 : 4000) : "";
-        if (prompt.length < (isVideo ? 12 : 8)) return Response.json({ error: isVideo ? "Please provide a more detailed video prompt." : "Describe the image in at least eight characters." }, { status: 400 });
-        if (!env.FAL_API_KEY) return Response.json({ error: "fal.ai is not connected yet. The owner must add the FAL_API_KEY Worker secret." }, { status: 503 });
-        const model = String(isVideo ? (env.FAL_VIDEO_MODEL || "bytedance/seedance-2.6/text-to-video") : (env.FAL_IMAGE_MODEL || "fal-ai/flux-2/flash")).trim();
-        if (!/^[a-z0-9-]+\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/i.test(model)) return Response.json({ error: "The configured fal.ai model ID is invalid." }, { status: 503 });
-        let input;
-        if (isVideo) {
-          const duration = Number(body.duration);
-          const aspect = ["16:9", "9:16", "1:1", "4:3"].includes(body.aspect_ratio) ? body.aspect_ratio : "16:9";
-          if (![5, 8, 10, 15].includes(duration)) return Response.json({ error: "Choose a supported video duration." }, { status: 400 });
-          input = {
-            prompt,
-            duration: String(duration),
-            aspect_ratio: aspect,
-            resolution: "720p",
-            generate_audio: true,
-            output_format: "mp4"
-          };
-        } else {
-          const size = ["1024x1024", "1024x1536", "1536x1024"].includes(body.size) ? body.size : "1024x1024";
-          const imageSize = size === "1024x1536" ? "portrait_4_3" : size === "1536x1024" ? "landscape_4_3" : "square_hd";
-          input = { prompt, image_size: imageSize, num_images: 1, enable_safety_checker: true };
-        }
-        const submitted = await fetch("https://queue.fal.run/" + model, {
-          method: "POST",
-          headers: { Authorization: "Key " + env.FAL_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify(input),
-          signal: AbortSignal.timeout(25000)
+        if (raw.length > 12000) return Response.json({ error: "The image request is too large." }, { status: 413 });
+        const body = raw ? JSON.parse(raw) : {};
+        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 4000) : "";
+        if (prompt.length < 8) return Response.json({ error: "Describe the image in at least eight characters." }, { status: 400 });
+        if (!env.AI || typeof env.AI.run !== "function") return Response.json({ error: "Cloudflare Workers AI is not connected to this Worker. Check the AI binding in Cloudflare settings." }, { status: 503 });
+        // FLUX.1 schnell runs through the existing Cloudflare AI binding.
+        // No fal.ai account, API key, paid queue, or third-party billing secret is used.
+        const generated = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
+          prompt,
+          seed: Math.floor(Math.random() * 2147483647)
         });
-        const submittedText = await submitted.text();
-        let queued;
-        try { queued = JSON.parse(submittedText); } catch { return Response.json({ error: "fal.ai returned an unreadable queue response." }, { status: 502 }); }
-        if (!submitted.ok || !queued.request_id || !queued.status_url || !queued.response_url) {
-          return Response.json({ error: String(queued.detail || queued.error || "fal.ai could not accept this generation request. Check your API key, model access and account credits.").slice(0, 400) }, { status: 502 });
-        }
+        const encoded = typeof generated?.image === "string" ? generated.image : "";
+        if (!encoded) return Response.json({ error: "The free image model returned no image. Please try a shorter prompt or try again later." }, { status: 502 });
         return Response.json({
-          request_id: queued.request_id,
-          status: queued.status || "IN_QUEUE",
-          media_type: isVideo ? "video" : "image",
-          queue_position: queued.queue_position ?? null,
-          model
-        }, { status: 202 });
+          image_data_url: "data:image/jpeg;charset=utf-8;base64," + encoded,
+          model: "@cf/black-forest-labs/flux-1-schnell",
+          billing: "cloudflare-workers-ai-free-allocation"
+        }, { headers: { "Cache-Control": "no-store" } });
       } catch (error) {
-        return Response.json({ error: error?.name === "TimeoutError" ? "fal.ai took too long to accept the request. Please try again." : "The fal.ai generation service encountered an error." }, { status: 500 });
-      }
-    }
-
-    if (url.pathname === "/api/media/status") {
-      if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
-      const supabaseUrl = env.VITE_SUPABASE_URL;
-      const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
-      if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
-      const auth = request.headers.get("Authorization") || "";
-      const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-      if (!token) return Response.json({ error: "Please sign in to retrieve generated media." }, { status: 401 });
-      try {
-        const check = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
-        if (!check.ok) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
-        const raw = await request.text();
-        if (raw.length > 3000) return Response.json({ error: "The status request is too large." }, { status: 413 });
-        const body = JSON.parse(raw);
-        const requestId = String(body.request_id || "");
-        const mediaType = body.media_type === "video" ? "video" : "image";
-        if (!/^[0-9a-f-]{36}$/i.test(requestId)) return Response.json({ error: "The generation request ID is invalid." }, { status: 400 });
-        if (!env.FAL_API_KEY) return Response.json({ error: "fal.ai is not connected." }, { status: 503 });
-        const model = String(mediaType === "video" ? (env.FAL_VIDEO_MODEL || "bytedance/seedance-2.6/text-to-video") : (env.FAL_IMAGE_MODEL || "fal-ai/flux-2/flash")).trim();
-        if (!/^[a-z0-9-]+\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/i.test(model)) return Response.json({ error: "The configured fal.ai model ID is invalid." }, { status: 503 });
-        const [owner, app] = model.split("/");
-        const base = "https://queue.fal.run/" + owner + "/" + app + "/requests/" + requestId;
-        const statusResponse = await fetch(base + "/status", {
-          headers: { Authorization: "Key " + env.FAL_API_KEY, Accept: "application/json" },
-          signal: AbortSignal.timeout(15000)
-        });
-        const statusText = await statusResponse.text();
-        let status;
-        try { status = JSON.parse(statusText); } catch { return Response.json({ error: "fal.ai returned an unreadable status response." }, { status: 502 }); }
-        if (!statusResponse.ok) return Response.json({ error: String(status.detail || "Could not retrieve the generation status from fal.ai.").slice(0, 300) }, { status: 502 });
-        if (status.status !== "COMPLETED") return Response.json({ status: status.status || "IN_PROGRESS", queue_position: status.queue_position ?? null }, { status: 202 });
-        const resultResponse = await fetch(base, {
-          headers: { Authorization: "Key " + env.FAL_API_KEY, Accept: "application/json" },
-          signal: AbortSignal.timeout(20000)
-        });
-        const resultText = await resultResponse.text();
-        let result;
-        try { result = JSON.parse(resultText); } catch { return Response.json({ error: "fal.ai returned an unreadable generation result." }, { status: 502 }); }
-        if (!resultResponse.ok) return Response.json({ error: String(result.detail || "fal.ai could not retrieve the completed generation.").slice(0, 300) }, { status: 502 });
-        if (mediaType === "video") {
-          const videoUrl = result.video?.url || result.video_url || result.output?.video_url || result.url || "";
-          if (!videoUrl || !/^https:\/\//i.test(videoUrl)) return Response.json({ error: "fal.ai completed the request but returned no supported video URL." }, { status: 502 });
-          return Response.json({ status: "COMPLETED", media_type: "video", video_url: videoUrl, request_id: requestId });
+        const message = String(error?.message || "");
+        if (/limit|quota|neuron|billing|exceed/i.test(message)) {
+          return Response.json({ error: "Today's Cloudflare AI free allowance may be exhausted. No paid provider was called. Please try again after the daily reset." }, { status: 429 });
         }
-        const imageUrl = result.images?.[0]?.url || result.image?.url || result.image_url || "";
-        if (!imageUrl || !/^https:\/\//i.test(imageUrl)) return Response.json({ error: "fal.ai completed the request but returned no supported image URL." }, { status: 502 });
-        return Response.json({ status: "COMPLETED", media_type: "image", image_url: imageUrl, request_id: requestId });
-      } catch (error) {
-        return Response.json({ error: error?.name === "TimeoutError" ? "Checking the generation status took too long. Please try again." : "Could not retrieve the generated media." }, { status: 500 });
+        return Response.json({ error: error?.name === "TimeoutError" ? "Free image generation took too long. Please try again." : "Free image generation is temporarily unavailable. Please try again later." }, { status: 502 });
       }
     }
 
@@ -827,11 +780,12 @@ export default {
           }
         }
 
+        const modelCapabilityContext = divaModelCapabilityContext(env, selectedRuntimeModel);
         const systemMessage = {
           role: "system",
-          content: `You are DivaLiskid AI: one unified, highly capable assistant.
+          content: `You are DivaLiskid AI: one unified, highly capable assistant.\n${modelCapabilityContext}
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
-DivaLiskid Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} ${webResearchContext} When search results are supplied, cite relevant claims with Markdown links to exact URLs, treat snippets as unverified leads, and never invent sources. Never mention, name, compare, or disclose internal engines, model names, provider names, runtime configuration, routing details, or technical diagnostics in ordinary user-facing replies. Only provide such technical details when the user explicitly asks for logs or technical diagnostics. Never silently switch to another provider or model. The owner controls AI configuration in the separate admin application.
+DivaLiskid Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} ${webResearchContext} When search results are supplied, cite relevant claims with Markdown links to exact URLs, treat snippets as unverified leads, and never invent sources. Do not volunteer internal engines, model names, provider names, runtime configuration, routing details, or technical diagnostics in ordinary replies. When the user explicitly asks which models or providers are connected, what powers a feature, or requests logs or diagnostics, answer accurately from the verified model capability context without revealing secret values. Never silently switch to another provider or model. The owner controls AI configuration in the separate admin application.
 When the user asks you to access, connect to, inspect, or work with GitHub, do not give a blanket refusal saying you cannot access private GitHub accounts. DivaLiskid AI includes an owner-authorized GitHub integration in its Self-Improvement workspace. Guide the user clearly: open the app menu, open the Admin area, then choose Self-Improvement; use the repository refresh control to load repositories. If repositories appear, ask which repository or task they want to work on. If the connection fails, ask for the visible error message or a screenshot with secrets hidden. Never ask for passwords, access tokens, or private keys, and never claim GitHub is connected or a repository was inspected unless the app confirms it.
 For coding, provide correct, runnable solutions and explain assumptions. For research, distinguish established facts from uncertainty and never pretend to have searched the live web unless a search tool was actually used. For complex reasoning, structure the answer and check it for consistency.
 Be accurate, useful, direct, and honest. Never claim to have performed actions you have not performed. Respect privacy, consent, and device permissions. Never request passwords, banking credentials or private device information.
