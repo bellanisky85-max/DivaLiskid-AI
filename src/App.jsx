@@ -206,7 +206,7 @@ function App() {
     setUploading(true); setError("");
     const added = [];
     for (const file of chosen) {
-      if (!/\.(pdf|txt|csv|jpg|jpeg|png|webp|gif|doc|docx|xls|xlsx|ppt|pptx)$/i.test(file.name)) {
+      if (!/\.(pdf|txt|csv|jpg|jpeg|png|webp|gif|mp4|webm|doc|docx|xls|xlsx|ppt|pptx)$/i.test(file.name)) {
         setError(file.name + " is not a supported file."); continue;
       }
       if (file.size > MAX_FILE_SIZE) { setError(file.name + " is larger than the 20 MB per-file limit."); continue; }
@@ -216,6 +216,7 @@ function App() {
       if (uploadError) { setError(uploadError.message); continue; }
       let textContent = "";
       let imageDataUrl = "";
+      let videoDataUrl = "";
       try { textContent = await extractAttachmentText(file); }
       catch { setError("Saved " + file.name + ", but its text could not be extracted."); }
       if (/^image\/(png|jpeg|webp|gif)$/i.test(file.type) && file.size <= 2 * 1024 * 1024) {
@@ -228,7 +229,17 @@ function App() {
       } else if (file.type.startsWith("image/")) {
         setError(file.name + " was saved, but image understanding supports images up to 2 MB each.");
       }
-      added.push({ id: path, name: file.name, size: file.size, type: file.type, textContent, imageDataUrl });
+      if (/^video\\/(mp4|webm)$/i.test(file.type) && file.size <= 3 * 1024 * 1024) {
+        videoDataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Could not read " + file.name));
+          reader.readAsDataURL(file);
+        }).catch(() => "");
+      } else if (file.type.startsWith("video/")) {
+        setError(file.name + " was saved, but chat video analysis supports MP4/WebM clips up to 3 MB.");
+      }
+      added.push({ id: path, name: file.name, size: file.size, type: file.type, textContent, imageDataUrl, videoDataUrl });
     }
     setPendingFiles(current => [...current, ...added]); setUploading(false);
   }
@@ -244,10 +255,12 @@ function App() {
       ? "\n\n[Extracted text from attached file: " + file.name + "]\n" + file.textContent
       : file.imageDataUrl
         ? "\n\n[Image attached: " + file.name + ". Please inspect and discuss its visual contents.]"
-        : "\n\n[Attached file saved privately: " + file.name + ". This file type is stored but its contents are not readable by the AI yet.]").join("").slice(0, 6000);
+        : file.videoDataUrl
+          ? "\n\n[Video attached: " + file.name + ". Please analyze its scenes and visible content.]"
+          : "\n\n[Attached file saved privately: " + file.name + ". This file type is stored but its contents are not readable by the AI yet.]").join("").slice(0, 6000);
     const userContent = (text || "Please see my attached file(s).") + context;
-    const imageAttachments = pendingFiles.filter(file => file.imageDataUrl).map(file => ({
-      name: file.name, mimeType: file.type, dataUrl: file.imageDataUrl
+    const mediaAttachments = pendingFiles.filter(file => file.imageDataUrl || file.videoDataUrl).map(file => ({
+      name: file.name, mimeType: file.type, dataUrl: file.imageDataUrl || file.videoDataUrl
     }));
     const next = [...messages, { role: "user", content: userContent }];
     setMessages(next);
@@ -289,7 +302,7 @@ function App() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ messages: next, attachments: imageAttachments }),
+        body: JSON.stringify({ messages: next, attachments: mediaAttachments }),
         signal: requestController.signal
       });
       if (!response.ok) {
