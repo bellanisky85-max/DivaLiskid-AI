@@ -188,6 +188,7 @@ async function handleRuntime(request, env) {
 async function handleAdminWorkspace(request, env, user) {
   const url = new URL(request.url);
   if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
+  if (url.pathname === "/api/admin/appearance") return handleAppAppearance(request, env, user);
   if (url.pathname === "/api/admin/overview") {
     const [users, conversations, messages, models, audit] = await Promise.all([
       fetch(env.VITE_SUPABASE_URL + "/auth/v1/admin/users?page=1&per_page=1", { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY }, signal: AbortSignal.timeout(12000) }),
@@ -264,6 +265,52 @@ async function handleAdminWorkspace(request, env, user) {
     return json({ mediaJobs: { available: false, reason: "No media-job table or connected media-job service is configured yet." }, devices: { available: false, reason: "No device-enrollment/session table is configured yet." } });
   }
   return json({ error: "Not found." }, 404);
+}
+
+
+async function readAppAppearance(env) {
+  const response = await dbRequest(env, "diva_app_appearance?select=appearance&singleton=eq.true&limit=1");
+  if (!response.ok) {
+    if (response.status === 404) return null;
+    throw new Error("Could not read app appearance settings.");
+  }
+  const [row] = await response.json();
+  return row?.appearance || null;
+}
+function validateAppAppearance(input) {
+  const value = input && typeof input === "object" ? input : {};
+  const hex = v => /^#[0-9a-f]{6}$/i.test(String(v || ""));
+  const oneOf = (v, values, fallback) => values.includes(v) ? v : fallback;
+  return {
+    theme: oneOf(value.theme, ["light","dark"], "light"),
+    accent: "custom",
+    accentColor: hex(value.accentColor) ? value.accentColor : "#111111",
+    chatBackground: oneOf(value.chatBackground, ["white","grey","warm","dark"], "white"),
+    surfaceColor: hex(value.surfaceColor) ? value.surfaceColor : "#ffffff",
+    textColor: hex(value.textColor) ? value.textColor : "#202123",
+    layout: oneOf(value.layout, ["modern","compact","classic"], "modern"),
+    spacing: oneOf(value.spacing, ["compact","comfortable","spacious"], "comfortable"),
+    sidebar: oneOf(value.sidebar, ["chatgpt","classic","minimal"], "chatgpt"),
+    chatWidth: oneOf(value.chatWidth, ["wide","standard","narrow"], "wide"),
+    bubbleStyle: oneOf(value.bubbleStyle, ["chatgpt","rounded","minimal","classic"], "chatgpt")
+  };
+}
+async function handleAppAppearance(request, env, user) {
+  if (request.method === "GET") return json({ appearance: await readAppAppearance(env) || validateAppAppearance({}) });
+  if (request.method !== "PUT") return json({ error: "Method not allowed." }, 405);
+  const raw = await request.text();
+  if (raw.length > 10000) return json({ error: "Appearance settings are too large." }, 413);
+  let input;
+  try { input = JSON.parse(raw); } catch { return json({ error: "Invalid appearance settings." }, 400); }
+  const appearance = validateAppAppearance(input?.appearance);
+  const response = await dbRequest(env, "diva_app_appearance?on_conflict=singleton", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+    body: JSON.stringify({ singleton: true, appearance, updated_at: new Date().toISOString(), updated_by: user.id })
+  });
+  if (!response.ok) return json({ error: "Could not publish appearance settings. Apply the global app appearance database migration first." }, 502);
+  const [saved] = await response.json();
+  return json({ appearance: saved?.appearance || appearance, updatedAt: saved?.updated_at || null });
 }
 
 async function handleAiModels(request, env, user) {
@@ -498,6 +545,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     // Runtime routes are deployed on the separate admin Worker and serve the main app.
+    if (url.pathname === "/api/runtime/appearance" && request.method === "OPTIONS") return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"Content-Type","Access-Control-Max-Age":"86400"}});
+    if (url.pathname === "/api/runtime/appearance" && request.method === "GET") {
+      try { const appearance = await readAppAppearance(env) || validateAppAppearance({}); return new Response(JSON.stringify({appearance}),{headers:{"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":"*"}}); }
+      catch { return new Response(JSON.stringify({error:"App appearance is temporarily unavailable."}),{status:500,headers:{"Content-Type":"application/json","Access-Control-Allow-Origin":"*"}}); }
+    }
     if (url.pathname.startsWith("/api/runtime/")) {
       const auth = await requireSignedInUser(request, env);
       if (auth.error) return auth.error;
