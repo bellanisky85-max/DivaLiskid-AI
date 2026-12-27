@@ -187,8 +187,8 @@ async function handleRuntime(request, env) {
 
 async function handleAdminWorkspace(request, env, user) {
   const url = new URL(request.url);
-  if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
   if (url.pathname === "/api/admin/appearance") return handleAppAppearance(request, env, user);
+  if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
   if (url.pathname === "/api/admin/overview") {
     const [users, conversations, messages, models, audit] = await Promise.all([
       fetch(env.VITE_SUPABASE_URL + "/auth/v1/admin/users?page=1&per_page=1", { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY }, signal: AbortSignal.timeout(12000) }),
