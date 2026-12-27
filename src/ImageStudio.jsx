@@ -28,7 +28,13 @@ export default function ImageStudio() {
         body: JSON.stringify({ prompt: prompt.trim(), size })
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Free image generation could not complete.");
+      if (!response.ok) {
+        const failure = new Error(payload.error || "Free image generation could not complete.");
+        failure.diagnosticCode = payload.errorCode || "";
+        failure.requestId = payload.requestId || "";
+        failure.retryable = Boolean(payload.retryable);
+        throw failure;
+      }
       if (!payload.image_data_url?.startsWith("data:image/")) throw new Error("The image model returned no usable image.");
       setImage(payload.image_data_url);
       const item = { id: crypto.randomUUID(), prompt: prompt.trim(), size, createdAt: new Date().toISOString() };
@@ -39,7 +45,12 @@ export default function ImageStudio() {
       });
       setNotice("Your image is ready. Generated with the Cloudflare free daily AI allowance.");
     } catch (e) {
-      setError(e.message || "Free image generation is temporarily unavailable.");
+      const details = [
+        e.message || "Free image generation is temporarily unavailable.",
+        e.diagnosticCode ? "Diagnostic: " + e.diagnosticCode : "",
+        e.requestId ? "Request ID: " + e.requestId : ""
+      ].filter(Boolean);
+      setError(details.join(" "));
     } finally { setBusy(false); }
   }
 
