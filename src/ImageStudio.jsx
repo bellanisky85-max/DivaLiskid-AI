@@ -27,11 +27,26 @@ export default function ImageStudio() {
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
         body: JSON.stringify({ prompt: prompt.trim(), size })
       });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "Image generation could not start.");
+      let payload = await response.json().catch(() => ({}));
+      if (!response.ok && response.status !== 202) throw new Error(payload.error || "Image generation could not start.");
+      if (!payload.request_id) throw new Error(payload.error || "fal.ai did not return a generation request ID.");
+      setNotice("Your image is in the generation queue…");
+      for (let attempt = 0; attempt < 60; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        const statusResponse = await fetch("/api/media/status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+          body: JSON.stringify({ request_id: payload.request_id, media_type: "image" })
+        });
+        const statusPayload = await statusResponse.json().catch(() => ({}));
+        if (!statusResponse.ok && statusResponse.status !== 202) throw new Error(statusPayload.error || "Could not retrieve image generation status.");
+        if (statusPayload.status === "COMPLETED" && statusPayload.image_url) { payload = statusPayload; break; }
+        setNotice(statusPayload.queue_position != null ? "Generating your image… queue position " + statusPayload.queue_position : "Generating your image…");
+        if (attempt === 59) throw new Error("Your image is still processing. Please try again shortly; the request may continue on fal.ai.");
+      }
       if (!payload.image_url) throw new Error("The image service returned no image.");
       setImage(payload.image_url);
-      const item = { id: crypto.randomUUID(), prompt: prompt.trim(), size, createdAt: new Date().toISOString(), imageUrl: payload.image_url.startsWith("https://") ? payload.image_url : "" };
+      const item = { id: crypto.randomUUID(), prompt: prompt.trim(), size, createdAt: new Date().toISOString(), imageUrl: payload.image_url };
       setHistory(old => {
         const next = [item, ...old].slice(0, 12);
         try { localStorage.setItem("divaliskid-image-history", JSON.stringify(next)); } catch {}
@@ -53,7 +68,7 @@ export default function ImageStudio() {
         {error && <p className="is-error" role="alert">{error}</p>}
         {notice && <p className="is-notice" role="status">{notice}</p>}
         <button className="is-generate" onClick={generate} disabled={busy}>{busy ? "Creating image…" : "✧ Generate image"}</button>
-        <p className="is-footnote">Image generation requires the owner to connect a compatible provider. No provider is switched automatically.</p>
+        <p className="is-footnote">Image generation is powered by fal.ai. Generation uses your connected account's available credits.</p>
       </div>
       <div className="is-preview">
         <div className="is-preview-frame">{image ? <img src={image} alt="AI-generated result"/> : <div className="is-empty"><span>✧</span><strong>Your image will appear here</strong><small>Write a prompt and generate to see the result.</small></div>}</div>
