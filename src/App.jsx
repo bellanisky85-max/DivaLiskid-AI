@@ -229,7 +229,7 @@ function App() {
       } else if (file.type.startsWith("image/")) {
         setError(file.name + " was saved, but image understanding supports images up to 2 MB each.");
       }
-      if (/^video\\/(mp4|webm)$/i.test(file.type) && file.size <= 3 * 1024 * 1024) {
+      if (/^video\/(mp4|webm)$/i.test(file.type) && file.size <= 3 * 1024 * 1024) {
         videoDataUrl = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result || ""));
