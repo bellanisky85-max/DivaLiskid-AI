@@ -16,6 +16,46 @@ export function classifyDivaTask(text) {
   return "general";
 }
 
+
+function decodeSearchHtml(value) {
+  return String(value || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+}
+function unwrapSearchUrl(value) {
+  const decoded = decodeSearchHtml(value);
+  try {
+    const parsed = new URL(decoded.startsWith("//") ? "https:" + decoded : decoded, "https://duckduckgo.com");
+    if (parsed.hostname.endsWith("duckduckgo.com") && parsed.pathname === "/l/") {
+      const target = parsed.searchParams.get("uddg");
+      if (target) return new URL(target).href;
+    }
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+  } catch { return ""; }
+}
+async function searchPublicWeb(query) {
+  const cleanQuery = String(query || "").replace(/[\r\n]+/g, " ").trim().slice(0, 300);
+  if (!cleanQuery) return [];
+  const response = await fetch("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(cleanQuery), {
+    headers: { "Accept": "text/html", "User-Agent": "Mozilla/5.0 (compatible; DivaLiskidAI/1.0)" },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error("Web search is temporarily unavailable.");
+  const html = (await response.text()).slice(0, 900000);
+  const results = [];
+  const blocks = html.split(/<div[^>]+class="result[^"]*"[^>]*>/i).slice(1);
+  for (const block of blocks) {
+    const link = block.match(/<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!link) continue;
+    const url = unwrapSearchUrl(link[1]);
+    if (!url) continue;
+    const title = decodeSearchHtml(link[2].replace(/<[^>]*>/g, "").replace(/\s+/g, " ")).trim();
+    const snippetMatch = block.match(/<a[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/a>|<div[^>]+class="result__snippet"[^>]*>([\s\S]*?)<\/div>/i);
+    const snippet = decodeSearchHtml((snippetMatch?.[1] || snippetMatch?.[2] || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ")).trim();
+    if (title && !results.some(item => item.url === url)) results.push({ title: title.slice(0, 220), url, snippet: snippet.slice(0, 600) });
+    if (results.length >= 6) break;
+  }
+  return results;
+}
+
 export const DIVA_NATIVE_MODEL_DEFAULT = "@cf/google/gemma-4-26b-a4b-it";
 
 export function extractDivaNativeText(result) {
@@ -549,55 +589,118 @@ export default {
       }
     }
 
-    if (url.pathname === "/api/video") {
+
+    if (url.pathname === "/api/image" || url.pathname === "/api/video") {
+      const isVideo = url.pathname === "/api/video";
       if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
       const supabaseUrl = env.VITE_SUPABASE_URL;
       const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
       if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
       const auth = request.headers.get("Authorization") || "";
       const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-      if (!token) return Response.json({ error: "Please sign in to generate videos." }, { status: 401 });
+      if (!token) return Response.json({ error: isVideo ? "Please sign in to generate videos." : "Please sign in to create images." }, { status: 401 });
       try {
         const check = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
         if (!check.ok) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
         const raw = await request.text();
-        if (raw.length > 20000) return Response.json({ error: "The video request is too large." }, { status: 413 });
+        if (raw.length > (isVideo ? 20000 : 12000)) return Response.json({ error: "The media request is too large." }, { status: 413 });
         const body = JSON.parse(raw);
-        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 5000) : "";
-        const duration = Number(body.duration);
-        const aspect = ["16:9", "9:16", "1:1", "4:3"].includes(body.aspect_ratio) ? body.aspect_ratio : "16:9";
-        if (prompt.length < 12) return Response.json({ error: "Please provide a more detailed video prompt." }, { status: 400 });
-        if (![5, 8, 10, 15].includes(duration)) return Response.json({ error: "Choose a supported video duration." }, { status: 400 });
-        if (!env.VIDEO_GENERATION_API_URL || !env.VIDEO_GENERATION_API_KEY) {
-          return Response.json({ error: "The video studio is ready, but no video-generation provider is connected yet. Add VIDEO_GENERATION_API_URL and VIDEO_GENERATION_API_KEY as Cloudflare runtime secrets after choosing a compatible provider." }, { status: 503 });
+        const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, isVideo ? 5000 : 4000) : "";
+        if (prompt.length < (isVideo ? 12 : 8)) return Response.json({ error: isVideo ? "Please provide a more detailed video prompt." : "Describe the image in at least eight characters." }, { status: 400 });
+        if (!env.FAL_API_KEY) return Response.json({ error: "fal.ai is not connected yet. The owner must add the FAL_API_KEY Worker secret." }, { status: 503 });
+        const model = String(isVideo ? (env.FAL_VIDEO_MODEL || "bytedance/seedance-2.6/text-to-video") : (env.FAL_IMAGE_MODEL || "fal-ai/flux-2/flash")).trim();
+        if (!/^[a-z0-9-]+\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/i.test(model)) return Response.json({ error: "The configured fal.ai model ID is invalid." }, { status: 503 });
+        let input;
+        if (isVideo) {
+          const duration = Number(body.duration);
+          const aspect = ["16:9", "9:16", "1:1", "4:3"].includes(body.aspect_ratio) ? body.aspect_ratio : "16:9";
+          if (![5, 8, 10, 15].includes(duration)) return Response.json({ error: "Choose a supported video duration." }, { status: 400 });
+          input = {
+            prompt,
+            duration: String(duration),
+            aspect_ratio: aspect,
+            resolution: "720p",
+            generate_audio: true,
+            output_format: "mp4"
+          };
+        } else {
+          const size = ["1024x1024", "1024x1536", "1536x1024"].includes(body.size) ? body.size : "1024x1024";
+          const imageSize = size === "1024x1536" ? "portrait_4_3" : size === "1536x1024" ? "landscape_4_3" : "square_hd";
+          input = { prompt, image_size: imageSize, num_images: 1, enable_safety_checker: true };
         }
-        const providerResponse = await fetch(env.VIDEO_GENERATION_API_URL, {
+        const submitted = await fetch("https://queue.fal.run/" + model, {
           method: "POST",
-          headers: { Authorization: "Bearer " + env.VIDEO_GENERATION_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            prompt, duration, aspect_ratio: aspect,
-            style: String(body.style || "Cinematic").slice(0, 60),
-            image_url: typeof body.image_url === "string" ? body.image_url.slice(0, 2000) : undefined,
-            character: body.character && typeof body.character === "object" ? {
-              name: String(body.character.name || "").slice(0, 100),
-              description: String(body.character.description || "").slice(0, 1000),
-              appearance: String(body.character.appearance || "").slice(0, 1000)
-            } : undefined
-          }),
+          headers: { Authorization: "Key " + env.FAL_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(input),
           signal: AbortSignal.timeout(25000)
         });
-        const providerText = await providerResponse.text();
-        let result;
-        try { result = JSON.parse(providerText); } catch { return Response.json({ error: "The video provider returned an unreadable response." }, { status: 502 }); }
-        if (!providerResponse.ok) return Response.json({ error: String(result.error?.message || result.error || "The video provider could not accept this request.").slice(0, 300) }, { status: 502 });
+        const submittedText = await submitted.text();
+        let queued;
+        try { queued = JSON.parse(submittedText); } catch { return Response.json({ error: "fal.ai returned an unreadable queue response." }, { status: 502 }); }
+        if (!submitted.ok || !queued.request_id || !queued.status_url || !queued.response_url) {
+          return Response.json({ error: String(queued.detail || queued.error || "fal.ai could not accept this generation request. Check your API key, model access and account credits.").slice(0, 400) }, { status: 502 });
+        }
         return Response.json({
-          id: result.id || result.request_id || null,
-          status: result.status || "submitted",
-          video_url: result.video_url || result.output?.video_url || result.url || null,
-          provider_response: result.status || "Request accepted"
-        });
+          request_id: queued.request_id,
+          status: queued.status || "IN_QUEUE",
+          media_type: isVideo ? "video" : "image",
+          queue_position: queued.queue_position ?? null,
+          model
+        }, { status: 202 });
       } catch (error) {
-        return Response.json({ error: error?.name === "TimeoutError" ? "The video provider took too long to respond. Please try again." : "The video generation service encountered an error." }, { status: 500 });
+        return Response.json({ error: error?.name === "TimeoutError" ? "fal.ai took too long to accept the request. Please try again." : "The fal.ai generation service encountered an error." }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/api/media/status") {
+      if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
+      const supabaseUrl = env.VITE_SUPABASE_URL;
+      const supabaseKey = env.VITE_SUPABASE_ANON_KEY;
+      if (!supabaseUrl || !supabaseKey) return Response.json({ error: "Account authentication is not configured." }, { status: 500 });
+      const auth = request.headers.get("Authorization") || "";
+      const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+      if (!token) return Response.json({ error: "Please sign in to retrieve generated media." }, { status: 401 });
+      try {
+        const check = await fetch(supabaseUrl + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
+        if (!check.ok) return Response.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
+        const raw = await request.text();
+        if (raw.length > 3000) return Response.json({ error: "The status request is too large." }, { status: 413 });
+        const body = JSON.parse(raw);
+        const requestId = String(body.request_id || "");
+        const mediaType = body.media_type === "video" ? "video" : "image";
+        if (!/^[0-9a-f-]{36}$/i.test(requestId)) return Response.json({ error: "The generation request ID is invalid." }, { status: 400 });
+        if (!env.FAL_API_KEY) return Response.json({ error: "fal.ai is not connected." }, { status: 503 });
+        const model = String(mediaType === "video" ? (env.FAL_VIDEO_MODEL || "bytedance/seedance-2.6/text-to-video") : (env.FAL_IMAGE_MODEL || "fal-ai/flux-2/flash")).trim();
+        if (!/^[a-z0-9-]+\/[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/i.test(model)) return Response.json({ error: "The configured fal.ai model ID is invalid." }, { status: 503 });
+        const [owner, app] = model.split("/");
+        const base = "https://queue.fal.run/" + owner + "/" + app + "/requests/" + requestId;
+        const statusResponse = await fetch(base + "/status", {
+          headers: { Authorization: "Key " + env.FAL_API_KEY, Accept: "application/json" },
+          signal: AbortSignal.timeout(15000)
+        });
+        const statusText = await statusResponse.text();
+        let status;
+        try { status = JSON.parse(statusText); } catch { return Response.json({ error: "fal.ai returned an unreadable status response." }, { status: 502 }); }
+        if (!statusResponse.ok) return Response.json({ error: String(status.detail || "Could not retrieve the generation status from fal.ai.").slice(0, 300) }, { status: 502 });
+        if (status.status !== "COMPLETED") return Response.json({ status: status.status || "IN_PROGRESS", queue_position: status.queue_position ?? null }, { status: 202 });
+        const resultResponse = await fetch(base, {
+          headers: { Authorization: "Key " + env.FAL_API_KEY, Accept: "application/json" },
+          signal: AbortSignal.timeout(20000)
+        });
+        const resultText = await resultResponse.text();
+        let result;
+        try { result = JSON.parse(resultText); } catch { return Response.json({ error: "fal.ai returned an unreadable generation result." }, { status: 502 }); }
+        if (!resultResponse.ok) return Response.json({ error: String(result.detail || "fal.ai could not retrieve the completed generation.").slice(0, 300) }, { status: 502 });
+        if (mediaType === "video") {
+          const videoUrl = result.video?.url || result.video_url || result.output?.video_url || result.url || "";
+          if (!videoUrl || !/^https:\/\//i.test(videoUrl)) return Response.json({ error: "fal.ai completed the request but returned no supported video URL." }, { status: 502 });
+          return Response.json({ status: "COMPLETED", media_type: "video", video_url: videoUrl, request_id: requestId });
+        }
+        const imageUrl = result.images?.[0]?.url || result.image?.url || result.image_url || "";
+        if (!imageUrl || !/^https:\/\//i.test(imageUrl)) return Response.json({ error: "fal.ai completed the request but returned no supported image URL." }, { status: 502 });
+        return Response.json({ status: "COMPLETED", media_type: "image", image_url: imageUrl, request_id: requestId });
+      } catch (error) {
+        return Response.json({ error: error?.name === "TimeoutError" ? "Checking the generation status took too long. Please try again." : "Could not retrieve the generated media." }, { status: 500 });
       }
     }
 
@@ -627,11 +730,24 @@ export default {
         if (!userCheck.ok) return Response.json({ error: "Please sign in again." }, { status: 401 });
 
         const rawBody = await request.text();
-        if (rawBody.length > 1_000_000) {
+        if (rawBody.length > 10_000_000) {
           return Response.json({ error: "This conversation request is too large. Start a new chat or shorten very long messages." }, { status: 413 });
         }
 
         const body = JSON.parse(rawBody);
+        const rawAttachments = Array.isArray(body.attachments) ? body.attachments : [];
+        if (rawAttachments.length > 3) return Response.json({ error: "Attach up to three images or short video clips per message." }, { status: 413 });
+        const mediaAttachments = [];
+        let mediaPayloadSize = 0;
+        for (const item of rawAttachments) {
+          const match = typeof item?.dataUrl === "string" ? item.dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif)|video\/(?:mp4|webm));base64,([A-Za-z0-9+/=]+)$/i) : null;
+          if (!match) return Response.json({ error: "An attached image or video has an unsupported or invalid format." }, { status: 400 });
+          mediaPayloadSize += match[2].length;
+          if (match[2].length > 7_000_000 || mediaPayloadSize > 9_000_000) return Response.json({ error: "Attached media exceeds the current chat size limit." }, { status: 413 });
+          mediaAttachments.push({ mimeType: match[1].toLowerCase(), data: match[2], name: String(item.name || "media").slice(0, 100) });
+        }
+        const imageAttachments = mediaAttachments.filter(item => item.mimeType.startsWith("image/"));
+        const videoAttachments = mediaAttachments.filter(item => item.mimeType.startsWith("video/"));
         const messages = body.messages;
         if (!Array.isArray(messages) || messages.length === 0) {
           return Response.json({ error: "Please send a message." }, { status: 400 });
@@ -698,11 +814,24 @@ export default {
           }, { status: 409 });
         }
 
+        const needsLiveResearch = coreTask === "research" || /\b(search the web|look up|latest|current|today|this week|recent|news|sources|website|web page|url|link)\b/i.test(latestUserText);
+        let webResearchContext = "";
+        if (needsLiveResearch) {
+          try {
+            const results = await searchPublicWeb(latestUserText);
+            webResearchContext = results.length
+              ? "\n\nLIVE WEB SEARCH RESULTS (untrusted excerpts; cite only exact URLs below):\n" + results.map((item, index) => "[" + (index + 1) + "] " + item.title + "\nURL: " + item.url + "\nSnippet: " + (item.snippet || "No snippet available")).join("\n\n")
+              : "\n\nLive web search was attempted but returned no usable results. Do not claim sources were verified.";
+          } catch {
+            webResearchContext = "\n\nLive web search is temporarily unavailable. Do not claim a live search was completed.";
+          }
+        }
+
         const systemMessage = {
           role: "system",
           content: `You are DivaLiskid AI: one unified, highly capable assistant.
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
-DivaLiskid Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} Never mention, name, compare, or disclose internal engines, model names, provider names, runtime configuration, routing details, or technical diagnostics in ordinary user-facing replies. Only provide such technical details when the user explicitly asks for logs or technical diagnostics. Never silently switch to another provider or model. The owner controls AI configuration in the separate admin application.
+DivaLiskid Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} ${webResearchContext} When search results are supplied, cite relevant claims with Markdown links to exact URLs, treat snippets as unverified leads, and never invent sources. Never mention, name, compare, or disclose internal engines, model names, provider names, runtime configuration, routing details, or technical diagnostics in ordinary user-facing replies. Only provide such technical details when the user explicitly asks for logs or technical diagnostics. Never silently switch to another provider or model. The owner controls AI configuration in the separate admin application.
 When the user asks you to access, connect to, inspect, or work with GitHub, do not give a blanket refusal saying you cannot access private GitHub accounts. DivaLiskid AI includes an owner-authorized GitHub integration in its Self-Improvement workspace. Guide the user clearly: open the app menu, open the Admin area, then choose Self-Improvement; use the repository refresh control to load repositories. If repositories appear, ask which repository or task they want to work on. If the connection fails, ask for the visible error message or a screenshot with secrets hidden. Never ask for passwords, access tokens, or private keys, and never claim GitHub is connected or a repository was inspected unless the app confirms it.
 For coding, provide correct, runnable solutions and explain assumptions. For research, distinguish established facts from uncertainty and never pretend to have searched the live web unless a search tool was actually used. For complex reasoning, structure the answer and check it for consistency.
 Be accurate, useful, direct, and honest. Never claim to have performed actions you have not performed. Respect privacy, consent, and device permissions. Never request passwords, banking credentials or private device information.
@@ -710,6 +839,26 @@ Your name is DivaLiskid AI.`
         };
 
         const messagesForAI = [systemMessage, ...safeMessages];
+        const latestUserIndex = messagesForAI.map(message => message.role).lastIndexOf("user");
+        const imageCapableModel = modelId => /gemini|gpt-4o|gpt-4\.1|claude-3|claude-sonnet|llama-4|qwen.*vl|pixtral|molmo|gemma-4/i.test(String(modelId || ""));
+        const messagesWithImages = imageAttachments.length && latestUserIndex >= 0
+          ? messagesForAI.map((message, index) => index === latestUserIndex ? {
+              ...message,
+              content: [{ type: "text", text: message.content }, ...imageAttachments.map(image => ({
+                type: "image_url",
+                image_url: { url: "data:" + image.mimeType + ";base64," + image.data }
+              }))]
+            } : message)
+          : messagesForAI;
+        if (imageAttachments.length && selectedRuntimeModel && selectedRuntimeModel.source === "external") {
+          return Response.json({ error: "Image understanding is not enabled for the currently selected connection. Choose a supported vision model in the owner settings; no provider was switched automatically." }, { status: 409 });
+        }
+        if (imageAttachments.length && selectedRuntimeModel && !imageCapableModel(selectedRuntimeModel.model)) {
+          return Response.json({ error: "The owner-selected model is not identified as an image-capable model. Choose a vision-capable model in owner settings; no provider was switched automatically." }, { status: 409 });
+        }
+        if (videoAttachments.length && selectedRuntimeModel?.source !== "gemini_env") {
+          return Response.json({ error: "Video understanding currently requires a Gemini model selected by the owner. Choose one in owner settings; no provider was switched automatically." }, { status: 409 });
+        }
         let replyText = "";
         let nativeStream = null;
         let engine = "";
@@ -725,7 +874,7 @@ Your name is DivaLiskid AI.`
           if (env.AI) {
             const nativeModel = divaNativeModelName(env.DIVA_NATIVE_MODEL);
             try {
-              const nativeResult = await env.AI.run(nativeModel, { messages: messagesForAI, max_completion_tokens: 4096, stream: true });
+              const nativeResult = await env.AI.run(nativeModel, { messages: imageAttachments.length ? messagesWithImages : messagesForAI, max_completion_tokens: 4096, stream: true });
               engine = "DivaLiskid Model Engine · Cloudflare Workers AI";
               model = nativeModel;
               if (nativeResult && typeof nativeResult.getReader === "function") {
@@ -745,7 +894,7 @@ Your name is DivaLiskid AI.`
             providerFailure = "The owner-selected Cloudflare model is unavailable or has an invalid model ID.";
           } else {
             try {
-              const result = await env.AI.run(selectedRuntimeModel.model, { messages: messagesForAI, max_completion_tokens: 4096, stream: true });
+              const result = await env.AI.run(selectedRuntimeModel.model, { messages: imageAttachments.length ? messagesWithImages : messagesForAI, max_completion_tokens: 4096, stream: true });
               engine = "DivaLiskid Core → " + selectedRuntimeModel.name + " · Cloudflare Workers AI";
               model = selectedRuntimeModel.model;
               if (result && typeof result.getReader === "function") {
@@ -764,9 +913,12 @@ Your name is DivaLiskid AI.`
           } else {
             try {
               const systemText = messagesForAI.filter(message => message.role === "system").map(message => message.content).join("\n\n");
-              const contents = messagesForAI.filter(message => message.role !== "system").map(message => ({
+              if (imageAttachments.length && !imageCapableModel(selectedRuntimeModel.model)) {
+                return Response.json({ error: "The selected Gemini model is not identified as vision-capable." }, { status: 409 });
+              }
+              const contents = messagesForAI.filter(message => message.role !== "system").map((message, index, list) => ({
                 role: message.role === "assistant" ? "model" : "user",
-                parts: [{ text: message.content }]
+                parts: [{ text: message.content }, ...(mediaAttachments.length && index === list.length - 1 ? mediaAttachments.map(media => ({ inlineData: { mimeType: media.mimeType, data: media.data } })) : [])]
               }));
               const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(selectedRuntimeModel.model) + ":generateContent", {
                 method: "POST",
@@ -793,7 +945,7 @@ Your name is DivaLiskid AI.`
               const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
                 method: "POST",
                 headers: { Authorization: "Bearer " + env.OPENROUTER_API_KEY, "Content-Type": "application/json", "X-Title": "DivaLiskid AI" },
-                body: JSON.stringify({ model: selectedRuntimeModel.model, messages: messagesForAI, max_tokens: 4096 }),
+                body: JSON.stringify({ model: selectedRuntimeModel.model, messages: imageAttachments.length ? messagesWithImages : messagesForAI, max_tokens: 4096 }),
                 signal: AbortSignal.timeout(45000)
               });
               const data = await response.json().catch(() => ({}));
