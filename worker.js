@@ -780,7 +780,8 @@ export default {
           }
         }
 
-        const modelCapabilityContext = divaModelCapabilityContext(env, selectedRuntimeModel);\n        const systemMessage = {
+        const modelCapabilityContext = divaModelCapabilityContext(env, selectedRuntimeModel);
+        const systemMessage = {
           role: "system",
           content: `You are DivaLiskid AI: one unified, highly capable assistant.\n${modelCapabilityContext}
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
