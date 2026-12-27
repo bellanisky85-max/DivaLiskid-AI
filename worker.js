@@ -673,16 +673,18 @@ export default {
 
         const body = JSON.parse(rawBody);
         const rawAttachments = Array.isArray(body.attachments) ? body.attachments : [];
-        if (rawAttachments.length > 3) return Response.json({ error: "Attach up to three images per message." }, { status: 413 });
-        const imageAttachments = [];
-        let imagePayloadSize = 0;
+        if (rawAttachments.length > 3) return Response.json({ error: "Attach up to three images or short video clips per message." }, { status: 413 });
+        const mediaAttachments = [];
+        let mediaPayloadSize = 0;
         for (const item of rawAttachments) {
-          const match = typeof item?.dataUrl === "string" ? item.dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/i) : null;
-          if (!match) return Response.json({ error: "An attached image has an unsupported or invalid format." }, { status: 400 });
-          imagePayloadSize += match[2].length;
-          if (match[2].length > 7_000_000 || imagePayloadSize > 9_000_000) return Response.json({ error: "Attached images exceed the current chat image-size limit." }, { status: 413 });
-          imageAttachments.push({ mimeType: match[1].toLowerCase(), data: match[2], name: String(item.name || "image").slice(0, 100) });
+          const match = typeof item?.dataUrl === "string" ? item.dataUrl.match(/^data:(image\/(?:png|jpeg|webp|gif)|video\/(?:mp4|webm));base64,([A-Za-z0-9+/=]+)$/i) : null;
+          if (!match) return Response.json({ error: "An attached image or video has an unsupported or invalid format." }, { status: 400 });
+          mediaPayloadSize += match[2].length;
+          if (match[2].length > 7_000_000 || mediaPayloadSize > 9_000_000) return Response.json({ error: "Attached media exceeds the current chat size limit." }, { status: 413 });
+          mediaAttachments.push({ mimeType: match[1].toLowerCase(), data: match[2], name: String(item.name || "media").slice(0, 100) });
         }
+        const imageAttachments = mediaAttachments.filter(item => item.mimeType.startsWith("image/"));
+        const videoAttachments = mediaAttachments.filter(item => item.mimeType.startsWith("video/"));
         const messages = body.messages;
         if (!Array.isArray(messages) || messages.length === 0) {
           return Response.json({ error: "Please send a message." }, { status: 400 });
@@ -791,6 +793,9 @@ Your name is DivaLiskid AI.`
         if (imageAttachments.length && selectedRuntimeModel && !imageCapableModel(selectedRuntimeModel.model)) {
           return Response.json({ error: "The owner-selected model is not identified as an image-capable model. Choose a vision-capable model in owner settings; no provider was switched automatically." }, { status: 409 });
         }
+        if (videoAttachments.length && selectedRuntimeModel?.source !== "gemini_env") {
+          return Response.json({ error: "Video understanding currently requires a Gemini model selected by the owner. Choose one in owner settings; no provider was switched automatically." }, { status: 409 });
+        }
         let replyText = "";
         let nativeStream = null;
         let engine = "";
@@ -850,7 +855,7 @@ Your name is DivaLiskid AI.`
               }
               const contents = messagesForAI.filter(message => message.role !== "system").map((message, index, list) => ({
                 role: message.role === "assistant" ? "model" : "user",
-                parts: [{ text: message.content }, ...(imageAttachments.length && index === list.length - 1 ? imageAttachments.map(image => ({ inlineData: { mimeType: image.mimeType, data: image.data } })) : [])]
+                parts: [{ text: message.content }, ...(mediaAttachments.length && index === list.length - 1 ? mediaAttachments.map(media => ({ inlineData: { mimeType: media.mimeType, data: media.data } })) : [])]
               }));
               const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(selectedRuntimeModel.model) + ":generateContent", {
                 method: "POST",
