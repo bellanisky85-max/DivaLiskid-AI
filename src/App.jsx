@@ -365,19 +365,76 @@ function App() {
       }
       if (buffer) processSseLine(buffer);
       if (!reply.trim()) throw new Error("The AI provider returned an empty answer. Please try again.");
-      setMessages([...next, { role: "assistant", content: reply, firstTokenSeconds }]);
+      // If the model emits the narrowly supported image-generation action, execute it
+      // through the fixed first-party image endpoint. Never execute model-supplied URLs,
+      // model IDs, arbitrary tools, or other action names.
+      const imageActionMatch = reply.match(/\{[\s\S]*?"action"\s*:\s*"image\\?_generation"[\s\S]*?\}/i)
+        || reply.match(/\{[\s\S]*?"action"\s*:\s*"image_generation"[\s\S]*?\}/i);
+      let visibleReply = reply;
+      let generatedImageDataUrl = "";
+      if (imageActionMatch) {
+        const promptMatch = imageActionMatch[0].match(/"prompt"\s*:\s*"((?:\\.|[^"\\])*)"/);
+        if (promptMatch) {
+          try {
+            const imagePrompt = JSON.parse('"'+promptMatch[1]+'"').trim();
+            if (imagePrompt.length >= 8 && imagePrompt.length <= 4000) {
+              visibleReply = reply.replace(imageActionMatch[0], "").trim();
+              if (!visibleReply) visibleReply = "I'm creating the image you requested.";
+              setMessages([...next, { role: "assistant", content: visibleReply, firstTokenSeconds }]);
+              const imageResponse = await fetch("/api/image", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+                body: JSON.stringify({ prompt: imagePrompt, size: "1024x1024" }),
+                signal: requestController.signal
+              });
+              const imagePayload = await imageResponse.json().catch(() => ({}));
+              if (!imageResponse.ok) throw new Error(imagePayload.error || "The image could not be generated.");
+              if (!imagePayload.image_data_url?.startsWith("data:image/")) throw new Error("The image service returned no usable image.");
+              generatedImageDataUrl = imagePayload.image_data_url;
+              visibleReply += "\n\nImage generated successfully.";
+            } else {
+              visibleReply = reply.replace(imageActionMatch[0], "").trim() || "I couldn't prepare a valid image prompt.";
+            }
+          } catch (imageError) {
+            if (imageError.name === "AbortError") throw imageError;
+            visibleReply = (reply.replace(imageActionMatch[0], "").trim() || "I couldn't generate that image.") + "\n\nImage generation failed: " + (imageError.message || "Please try again in AI Image Studio.");
+          }
+        }
+      }
+      setMessages([...next, { role: "assistant", content: visibleReply, firstTokenSeconds }]);
+              const imageResponse = await fetch("/api/image", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+                body: JSON.stringify({ prompt: imagePrompt, size: "1024x1024" }),
+                signal: requestController.signal
+              });
+              const imagePayload = await imageResponse.json().catch(() => ({}));
+              if (!imageResponse.ok) throw new Error(imagePayload.error || "The image could not be generated.");
+              if (!imagePayload.image_data_url?.startsWith("data:image/")) throw new Error("The image service returned no usable image.");
+              generatedImageDataUrl = imagePayload.image_data_url;
+              visibleReply += "\\n\\nImage generated successfully.";
+            } else {
+              visibleReply = reply.replace(imageActionMatch[0], "").trim() || "I couldn't prepare a valid image prompt.";
+            }
+          } catch (imageError) {
+            if (imageError.name === "AbortError") throw imageError;
+            visibleReply = (reply.replace(imageActionMatch[0], "").trim() || "I couldn't generate that image.") + "\\n\\nImage generation failed: " + (imageError.message || "Please try again in AI Image Studio.");
+          }
+        }
+      }
+      setMessages([...next, { role: "assistant", content: visibleReply, firstTokenSeconds, ...(generatedImageDataUrl ? { imageDataUrl: generatedImageDataUrl } : {}) }]);
 
       // Persist the completed answer after it has already appeared in the chat.
       activeConversationId = await historyPromise;
       if (activeConversationId && session?.user?.id) {
         try {
-          await appendConversationMessage(activeConversationId, session.user.id, "assistant", reply);
+          await appendConversationMessage(activeConversationId, session.user.id, "assistant", visibleReply);
           setConversations(items => items.map(item => item.id === activeConversationId ? { ...item, updated_at: new Date().toISOString() } : item).sort((a,b) => new Date(b.updated_at) - new Date(a.updated_at)));
         } catch { historyFailed = true; }
       }
       if (historyFailed) setError("Your reply arrived, but cloud chat history could not be saved. You can continue chatting.");
       if ((voiceOpen || voiceChatOpen) && window.speechSynthesis) {
-        const utterance = new SpeechSynthesisUtterance(reply);
+        const utterance = new SpeechSynthesisUtterance(visibleReply);
         utterance.rate = Math.max(0.7, Math.min(1.3, Number(design.voiceSpeed || 1) * (design.voicePersonality === "energetic" ? 1.12 : design.voicePersonality === "calm" ? 0.88 : design.voicePersonality === "professional" ? 0.96 : 1)));
         utterance.pitch = design.voicePersonality === "friendly" ? 1.08 : design.voicePersonality === "calm" ? 0.92 : design.voicePersonality === "energetic" ? 1.15 : design.voicePersonality === "professional" ? 0.98 : 1;
         const voices = window.speechSynthesis.getVoices();
@@ -464,7 +521,7 @@ function App() {
         {page === "AI Chat" && <section className={"chat-workspace chat-width-" + design.chatWidth + " chat-bg-" + design.chatBackground + " chat-bubble-" + design.bubbleStyle}>
           <div className="messages">
             {messages.length === 0 && <div className="welcome-prompt"><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p></div>}
-            {messages.filter(item => item.role !== "assistant" || String(item.content || "").replace(/[\\s\\u200B-\\u200D\\uFEFF]/g, "").length > 0).map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong>{item.role === "assistant" ? <><RichMessage content={item.content}/>{item.firstTokenSeconds !== undefined && <small className="first-token-time">Streaming started in {item.firstTokenSeconds}s</small>}</> : <p>{item.content}</p>}</div></div>)}
+            {messages.filter(item => item.role !== "assistant" || String(item.content || "").replace(/[\\s\\u200B-\\u200D\\uFEFF]/g, "").length > 0).map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong>{item.role === "assistant" ? <><RichMessage content={item.content}/>{item.imageDataUrl && <img className="chat-generated-image" src={item.imageDataUrl} alt="Image generated by DivaLiskid AI" loading="lazy"/>}{item.firstTokenSeconds !== undefined && <small className="first-token-time">Streaming started in {item.firstTokenSeconds}s</small>}</> : <p>{item.content}</p>}</div></div>)}
             {loading && (!messages.length || messages[messages.length - 1]?.role !== "assistant" || !messages[messages.length - 1]?.content) && <div className="thinking" role="status" aria-live="polite"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking… {thinkingSeconds}s</span></div>}<div ref={messageEndRef}/>
           </div>
           <div className="composer-area">
