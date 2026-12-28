@@ -1290,3 +1290,131 @@ html, body, #root {
   border-color:#3b3b3b;background:#252525;color:#f2f2f2;
 }
 .app-shell.design-theme-dark .appearance-current-label{color:#aaa}
+
+
+/* High-contrast ChatGPT-inspired app palette and fixed chat composer. */
+.app-shell {
+  --design-accent: #10a37f;
+  --diva-send-color: #10a37f;
+  --diva-app-bg: #ffffff;
+  --diva-app-surface: #ffffff;
+  --diva-app-text: #202123;
+  background: #ffffff !important;
+  color: #202123 !important;
+}
+.app-shell .app-topbar {
+  background: #ffffff !important;
+  color: #202123 !important;
+  border-bottom: 1px solid #e5e5e5 !important;
+}
+.app-shell .sidebar {
+  background: #f7f7f8 !important;
+  color: #202123 !important;
+  border-right: 1px solid #e5e5e5 !important;
+}
+.app-shell .sidebar .side-nav button {
+  color: #303030 !important;
+}
+.app-shell .sidebar .side-nav button:hover,
+.app-shell .sidebar .side-nav button.selected {
+  background: #e9e9eb !important;
+  color: #111111 !important;
+  border-left-color: #10a37f !important;
+}
+.app-shell .sidebar .side-nav button.selected .nav-icon {
+  color: #087f63 !important;
+}
+.app-shell .sidebar .new-chat {
+  background: #ffffff !important;
+  border: 1px solid #d9d9df !important;
+  color: #202123 !important;
+}
+.app-shell .sidebar-user {
+  background: #f7f7f8 !important;
+  border-top: 1px solid #e5e5e5 !important;
+  color: #202123 !important;
+}
+.app-shell .page-main.chat-page,
+.app-shell .page-main.chat-page .messages {
+  background: #ffffff !important;
+  color: #202123 !important;
+}
+.app-shell .page-main.chat-page .messages {
+  scrollbar-color: #c5c5c5 transparent;
+}
+.app-shell .page-main.chat-page .composer-area {
+  position: relative !important;
+  z-index: 10 !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) !important;
+  overflow: visible !important;
+  background: #ffffff !important;
+  border-top: 1px solid #ededed !important;
+  box-sizing: border-box !important;
+}
+.app-shell .page-main.chat-page .composer-area > .composer-premium {
+  width: min(100%, 820px) !important;
+  max-height: none !important;
+  min-height: 52px !important;
+  margin: 0 auto !important;
+  padding: 7px 10px !important;
+  border: 1px solid #d9d9df !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0,0,0,.08) !important;
+}
+.app-shell .page-main.chat-page .composer-premium > textarea {
+  color: #202123 !important;
+  background: transparent !important;
+  caret-color: #10a37f !important;
+}
+.app-shell .page-main.chat-page .composer-premium > textarea::placeholder {
+  color: #777777 !important;
+  opacity: 1 !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .send-button {
+  background: #10a37f !important;
+  color: #ffffff !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .send-button:disabled {
+  background: #a7d8cb !important;
+  color: #ffffff !important;
+  opacity: 1 !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .attach-button,
+.app-shell .page-main.chat-page .composer-premium > .voice-tools button {
+  color: #343541 !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .attach-button:focus-visible,
+.app-shell .page-main.chat-page .composer-premium > textarea:focus-visible,
+.app-shell .page-main.chat-page .composer-premium > button:focus-visible {
+  outline: 2px solid #10a37f !important;
+  outline-offset: 2px !important;
+}
+.app-shell .page-main.chat-page .message.user-message .message-body {
+  background: #f4f4f4 !important;
+  color: #202123 !important;
+  border-radius: 18px !important;
+}
+.app-shell .page-main.chat-page .message.assistant-message .message-body {
+  color: #202123 !important;
+}
+.app-shell .page-main.chat-page .welcome-prompt h2 {
+  color: #202123 !important;
+}
+.app-shell .page-main.chat-page .welcome-prompt p {
+  color: #676767 !important;
+}
+@media (max-width: 520px) {
+  .app-shell .page-main.chat-page .composer-area {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  .app-shell .page-main.chat-page .composer-area > .composer-premium {
+    border-radius: 17px !important;
+  }
+}
