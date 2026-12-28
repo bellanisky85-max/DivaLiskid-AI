@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 // Compact recorder: the browser records audio and, where supported, transcribes
 // speech locally. The transcript is sent through the normal authenticated AI chat.
-export default function VoiceTools({ onSendToAI, onLiveVoice }) {
+export default function VoiceTools({ onSendToAI, onLiveVoice, children }) {
   const [panel, setPanel] = useState("");
   const [recording, setRecording] = useState(false);
   const [transcript, setTranscript] = useState("");
@@ -101,6 +101,7 @@ export default function VoiceTools({ onSendToAI, onLiveVoice }) {
 
   return <div className="voice-tools">
     <button type="button" className="voice-tool-recorder" title="Record a voice message" aria-label="Record a voice message" onClick={() => openRecorder("recorder")}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg></button>
+    {children}
     <button type="button" className="voice-tool-live" title="Start live AI voice chat" aria-label="Start live AI voice chat" onClick={onLiveVoice}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l2-5 4 10 3-8 2 6 2-3h3"/></svg></button>
     {panel && <div className="voice-inline-recorder" role="group" aria-label="Voice message recorder">
       <span className={"voice-level-line" + (recording ? " is-recording" : "")}><i/><i/><i/><i/><i/><i/><i/><i/></span>
