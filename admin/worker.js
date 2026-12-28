@@ -196,7 +196,7 @@ async function readAiPolicy(env) {
 }
 function validateAiPolicy(input) {
   const value = input && typeof input === "object" ? input : {};
-  const categories = ["matureThemes","profanity","graphicViolence","sensitiveTopics"];
+  const categories = ["matureThemes","profanity","graphicViolence","dangerousActs","selfHarm","hateHarassment","privacy","misinformation","videoCompilation"];
   return {
     customRulesEnabled: value.customRulesEnabled !== false,
     categories: Object.fromEntries(categories.map(key => [key, value.categories?.[key] !== false])),
@@ -581,6 +581,7 @@ export default {
     const url = new URL(request.url);
     // Runtime routes are deployed on the separate admin Worker and serve the main app.
     if (url.pathname === "/api/runtime/appearance" && request.method === "OPTIONS") return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"Content-Type","Access-Control-Max-Age":"86400"}});
+    if (url.pathname === "/api/runtime/ai-policy" && request.method === "GET") { try { const policy = validateAiPolicy(await readAiPolicy(env) || {}); return new Response(JSON.stringify({policy}),{headers:{"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":"*"}}); } catch { return new Response(JSON.stringify({error:"AI policy settings are temporarily unavailable."}),{status:500,headers:{"Content-Type":"application/json","Access-Control-Allow-Origin":"*"}}); } }
     if (url.pathname === "/api/runtime/appearance" && request.method === "GET") {
       try { const appearance = await readAppAppearance(env) || validateAppAppearance({}); return new Response(JSON.stringify({appearance}),{headers:{"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":"*"}}); }
       catch { return new Response(JSON.stringify({error:"App appearance is temporarily unavailable."}),{status:500,headers:{"Content-Type":"application/json","Access-Control-Allow-Origin":"*"}}); }
