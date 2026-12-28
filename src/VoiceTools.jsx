@@ -119,7 +119,7 @@ export default function VoiceTools({ onSendToAI, onLiveVoice, children }) {
       {recording
         ? <button type="button" className="voice-stop" onClick={stopRecording} aria-label="Stop recording">■ Stop</button>
         : <button type="button" className="voice-record" onClick={startRecording} aria-label="Start recording">● Start recording</button>}
-      {!recording && transcriptRef.current.trim() && <><span className="voice-inline-transcript">{transcript}</span><button type="button" className="voice-send" onClick={sendTranscript} disabled={sending}>{sending ? "Sending…" : "Send to chat"}</button></>}
+      {!recording && <>{transcriptRef.current.trim() && <span className="voice-inline-transcript">{transcript}</span>}<button type="button" className="voice-send" onClick={sendTranscript} disabled={sending || !transcriptRef.current.trim()}>{sending ? "Sending…" : "Send to chat"}</button></>}
       <button type="button" className="voice-dismiss" onClick={() => { if (recording) stopRecording(); setPanel(""); }} aria-label="Close recorder">×</button>
       {status && <span className="voice-inline-status" role="status">{status}</span>}{!recording && !transcript && status.startsWith("Stopped") && <span className="voice-inline-status">No transcript to send. Try recording again.</span>}
     </div>}

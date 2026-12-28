@@ -1641,3 +1641,63 @@ html, body, #root {
   font-size: 11px;
   font-weight: 700;
 }
+
+
+/* Final mobile chat polish: remove the enclosing composer card and keep only controls visible. */
+.app-shell .page-main.chat-page .composer-area,
+.app-shell .page-main.chat-page .composer-area > .composer,
+.app-shell .page-main.chat-page .composer-area > .composer-premium {
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.app-shell .page-main.chat-page .composer-area {
+  border-top: 0 !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .voice-tools > textarea {
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.app-shell .page-main.chat-page .composer-premium .voice-inline-recorder {
+  width: min(210px, calc(100vw - 24px)) !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: 112px !important;
+  gap: 5px !important;
+  padding: 7px !important;
+  border-radius: 10px !important;
+  box-shadow: 0 3px 12px rgba(0,0,0,.10) !important;
+}
+.app-shell .page-main.chat-page .composer-premium .voice-inline-recorder .voice-inline-status {
+  flex: 1 1 auto !important;
+  max-width: 100% !important;
+  font-size: 10px !important;
+  line-height: 1.25 !important;
+}
+.app-shell .page-main.chat-page .composer-premium .voice-inline-recorder .voice-recording-live {
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+}
+.app-shell .page-main.chat-page .composer-premium .voice-inline-recorder .voice-stop,
+.app-shell .page-main.chat-page .composer-premium .voice-inline-recorder .voice-record,
+.app-shell .page-main.chat-page .composer-premium .voice-inline-recorder .voice-send {
+  min-height: 27px !important;
+  padding: 4px 8px !important;
+  font-size: 10px !important;
+}
+.app-shell .page-main.chat-page .composer-premium .voice-inline-recorder .voice-inline-transcript {
+  max-height: 28px !important;
+  font-size: 10px !important;
+  line-height: 1.25 !important;
+}
+@media (max-width: 520px) {
+  .app-shell .page-main.chat-page .composer-premium .voice-inline-recorder {
+    width: min(190px, calc(100vw - 20px)) !important;
+    max-height: 100px !important;
+    padding: 6px !important;
+  }
+}
