@@ -368,12 +368,12 @@ function App() {
       // If the model emits the narrowly supported image-generation action, execute it
       // through the fixed first-party image endpoint. Never execute model-supplied URLs,
       // model IDs, arbitrary tools, or other action names.
-      const imageActionMatch = reply.match(/\\{[\\s\\S]*?"action"\\s*:\\s*"image\\\\?_generation"[\\s\\S]*?\\}/i)
-        || reply.match(/\\{[\\s\\S]*?"action"\\s*:\\s*"image_generation"[\\s\\S]*?\\}/i);
+      const imageActionMatch = reply.match(/\{[\s\S]*?"action"\s*:\s*"image\\?_generation"[\s\S]*?\}/i)
+        || reply.match(/\{[\s\S]*?"action"\s*:\s*"image_generation"[\s\S]*?\}/i);
       let visibleReply = reply;
       let generatedImageDataUrl = "";
       if (imageActionMatch) {
-        const promptMatch = imageActionMatch[0].match(/"prompt"\\s*:\\s*"((?:\\\\.|[^"\\\\])*)"/);
+        const promptMatch = imageActionMatch[0].match(/"prompt"\s*:\s*"((?:\\.|[^"\\])*)"/);
         if (promptMatch) {
           try {
             const imagePrompt = JSON.parse('"'+promptMatch[1]+'"').trim();
@@ -381,6 +381,27 @@ function App() {
               visibleReply = reply.replace(imageActionMatch[0], "").trim();
               if (!visibleReply) visibleReply = "I'm creating the image you requested.";
               setMessages([...next, { role: "assistant", content: visibleReply, firstTokenSeconds }]);
+              const imageResponse = await fetch("/api/image", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+                body: JSON.stringify({ prompt: imagePrompt, size: "1024x1024" }),
+                signal: requestController.signal
+              });
+              const imagePayload = await imageResponse.json().catch(() => ({}));
+              if (!imageResponse.ok) throw new Error(imagePayload.error || "The image could not be generated.");
+              if (!imagePayload.image_data_url?.startsWith("data:image/")) throw new Error("The image service returned no usable image.");
+              generatedImageDataUrl = imagePayload.image_data_url;
+              visibleReply += "\n\nImage generated successfully.";
+            } else {
+              visibleReply = reply.replace(imageActionMatch[0], "").trim() || "I couldn't prepare a valid image prompt.";
+            }
+          } catch (imageError) {
+            if (imageError.name === "AbortError") throw imageError;
+            visibleReply = (reply.replace(imageActionMatch[0], "").trim() || "I couldn't generate that image.") + "\n\nImage generation failed: " + (imageError.message || "Please try again in AI Image Studio.");
+          }
+        }
+      }
+      setMessages([...next, { role: "assistant", content: visibleReply, firstTokenSeconds }]);
               const imageResponse = await fetch("/api/image", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
@@ -413,7 +434,7 @@ function App() {
       }
       if (historyFailed) setError("Your reply arrived, but cloud chat history could not be saved. You can continue chatting.");
       if ((voiceOpen || voiceChatOpen) && window.speechSynthesis) {
-        const utterance = new SpeechSynthesisUtterance(reply);
+        const utterance = new SpeechSynthesisUtterance(visibleReply);
         utterance.rate = Math.max(0.7, Math.min(1.3, Number(design.voiceSpeed || 1) * (design.voicePersonality === "energetic" ? 1.12 : design.voicePersonality === "calm" ? 0.88 : design.voicePersonality === "professional" ? 0.96 : 1)));
         utterance.pitch = design.voicePersonality === "friendly" ? 1.08 : design.voicePersonality === "calm" ? 0.92 : design.voicePersonality === "energetic" ? 1.15 : design.voicePersonality === "professional" ? 0.98 : 1;
         const voices = window.speechSynthesis.getVoices();
