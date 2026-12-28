@@ -819,6 +819,25 @@ export default {
           selectedRuntimeModel = selectionData.model || null;
         }
 
+        let ownerAiPolicy = null;
+        try {
+          const policyResponse = await env.ADMIN_RUNTIME.fetch(new Request("https://divaliskid-ai-admin.internal/api/runtime/ai-policy", { method: "GET" }));
+          if (policyResponse.ok) ownerAiPolicy = (await policyResponse.json()).policy || null;
+        } catch { /* Keep chat available if policy service is temporarily unavailable. */ }
+        const policyCategories = ownerAiPolicy?.categories || {};
+        const ownerPolicyGuidance = ownerAiPolicy?.customRulesEnabled === false ? "" : [
+          policyCategories.matureThemes !== false ? "Apply the app owner's additional mature/sexual-content policy." : "",
+          policyCategories.profanity !== false ? "Apply the app owner's additional profanity and language policy." : "",
+          policyCategories.graphicViolence !== false ? "Apply the app owner's additional graphic-violence policy." : "",
+          policyCategories.dangerousActs !== false ? "Apply the app owner's additional dangerous-acts policy." : "",
+          policyCategories.selfHarm !== false ? "Apply the app owner's additional supportive self-harm policy." : "",
+          policyCategories.hateHarassment !== false ? "Apply the app owner's additional hate and harassment policy." : "",
+          policyCategories.privacy !== false ? "Apply the app owner's additional personal-privacy policy." : "",
+          policyCategories.misinformation !== false ? "Apply the app owner's additional high-impact accuracy policy." : "",
+          policyCategories.videoCompilation !== false ? "The owner has enabled video-compilation assistance: help users plan compilations, organize clips, create edit sequences, captions and storyboards, and use connected video-generation tools when available. Never claim a video was rendered unless a video tool actually completes it." : "The owner has disabled video-compilation assistance in this app."
+        ].filter(Boolean).join("\n");
+        const ownerRefusalText = ownerAiPolicy?.refusalMessage ? "Preferred app-level refusal wording: " + String(ownerAiPolicy.refusalMessage).slice(0,500) : "";
+
         const latestUserText = [...safeMessages].reverse().find(message => message.role === "user")?.content || "";
         const taskText = latestUserText.toLowerCase();
         const coreTask = classifyDivaTask(taskText);
@@ -844,7 +863,7 @@ export default {
         const modelCapabilityContext = divaModelCapabilityContext(env, selectedRuntimeModel);
         const systemMessage = {
           role: "system",
-          content: `You are DivaLiskid AI: one unified, highly capable assistant.\n${modelCapabilityContext}
+          content: `You are DivaLiskid AI: one unified, highly capable assistant.\n${modelCapabilityContext}\nOWNER-CONFIGURED APP POLICY (additional app-level preferences only):\n${ownerPolicyGuidance}\n${ownerRefusalText}
 Automatically adapt your approach to the user's task: careful reasoning for complex questions, strong coding practices for software tasks, structured evidence-led methods for research, and clear explanations for learning.
 DivaLiskid Core classifies this request as "${coreTask}" and applies this workflow: ${divaTaskGuidance(coreTask)} ${webResearchContext} When search results are supplied, cite relevant claims with Markdown links to exact URLs, treat snippets as unverified leads, and never invent sources. Do not volunteer internal engines, model names, provider names, runtime configuration, routing details, or technical diagnostics in ordinary replies. When the user explicitly asks which models or providers are connected, what powers a feature, or requests logs or diagnostics, answer accurately from the verified model capability context without revealing secret values. Never silently switch to another provider or model. The owner controls AI configuration in the separate admin application.
 When the user asks you to access, connect to, inspect, or work with GitHub, do not give a blanket refusal saying you cannot access private GitHub accounts. DivaLiskid AI includes an owner-authorized GitHub integration in its Self-Improvement workspace. Guide the user clearly: open the app menu, open the Admin area, then choose Self-Improvement; use the repository refresh control to load repositories. If repositories appear, ask which repository or task they want to work on. If the connection fails, ask for the visible error message or a screenshot with secrets hidden. Never ask for passwords, access tokens, or private keys, and never claim GitHub is connected or a repository was inspected unless the app confirms it.
