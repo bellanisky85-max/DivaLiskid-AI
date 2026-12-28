@@ -1701,3 +1701,16 @@ html, body, #root {
     padding: 6px !important;
   }
 }
+
+
+/* Generated images returned by supported chat image actions. */
+.chat-generated-image {
+  display: block;
+  width: min(100%, 720px);
+  height: auto;
+  max-height: 75vh;
+  object-fit: contain;
+  margin: 12px 0 4px;
+  border-radius: 14px;
+  background: #f3f4f6;
+}
