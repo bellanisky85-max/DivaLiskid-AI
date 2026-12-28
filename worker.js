@@ -836,7 +836,7 @@ export default {
           policyCategories.misinformation !== false ? "Apply the app owner's additional high-impact accuracy policy." : "",
           policyCategories.videoCompilation !== false ? "The owner has enabled video-compilation assistance: help users plan compilations, organize clips, create edit sequences, captions and storyboards, and use connected video-generation tools when available. Never claim a video was rendered unless a video tool actually completes it." : "The owner has disabled video-compilation assistance in this app."
         ].filter(Boolean).join("\n");
-        const ownerRefusalText = ownerAiPolicy?.refusalMessage ? "Preferred app-level refusal wording: " + String(ownerAiPolicy.refusalMessage).slice(0,500) : "";
+        const ownerRefusalText = ownerAiPolicy?.customRulesEnabled !== false && ownerAiPolicy?.refusalMessage ? "Preferred app-level refusal wording: " + String(ownerAiPolicy.refusalMessage).slice(0,500) : "";
 
         const latestUserText = [...safeMessages].reverse().find(message => message.role === "user")?.content || "";
         const taskText = latestUserText.toLowerCase();
