@@ -826,7 +826,7 @@ export default {
         } catch { /* Keep chat available if policy service is temporarily unavailable. */ }
         const policyCategories = ownerAiPolicy?.categories || {};
         const ownerPolicyGuidance = ownerAiPolicy?.customRulesEnabled === false ? "" : [
-          policyCategories.matureThemes !== false ? "Apply the app owner's additional mature/sexual-content policy." : "",
+          policyCategories.matureThemes !== false ? "MATURE-THEME PREFERENCE: The owner permits mature-theme discussion only within the selected model and provider's allowed capabilities. This app setting does NOT authorize or enable explicit sexual image/video generation and cannot override model, provider, or platform safeguards. If a request is outside those limits, state the limitation honestly and offer an allowed non-explicit alternative. Do not imply that turning this switch ON guarantees generation." : "The owner has disabled the app-level mature-theme preference; apply the app's additional restriction to mature themes.",
           policyCategories.profanity !== false ? "Apply the app owner's additional profanity and language policy." : "",
           policyCategories.graphicViolence !== false ? "Apply the app owner's additional graphic-violence policy." : "",
           policyCategories.dangerousActs !== false ? "Apply the app owner's additional dangerous-acts policy." : "",
