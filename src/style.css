@@ -1569,3 +1569,29 @@ html, body, #root {
     font-size: 13px !important;
   }
 }
+
+
+/* Remove the extra rectangular outline around the compact message field. */
+.app-shell .page-main.chat-page .composer-premium > .voice-tools > textarea {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .voice-tools > textarea:focus {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+.first-token-time {
+  display: block;
+  margin-top: 6px;
+  color: #777b84;
+  font-size: 10px;
+}
+.voice-recording-live {
+  color: #c62828;
+  font-size: 11px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
