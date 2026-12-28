@@ -185,8 +185,43 @@ async function handleRuntime(request, env) {
 }
 
 
+async function readAiPolicy(env) {
+  const response = await dbRequest(env, "diva_ai_policy_settings?select=policy&singleton=eq.true&limit=1");
+  if (!response.ok) {
+    if (response.status === 404) return null;
+    throw new Error("Could not read AI policy settings.");
+  }
+  const [row] = await response.json();
+  return row?.policy || null;
+}
+function validateAiPolicy(input) {
+  const value = input && typeof input === "object" ? input : {};
+  const categories = ["matureThemes","profanity","graphicViolence","sensitiveTopics"];
+  return {
+    customRulesEnabled: value.customRulesEnabled !== false,
+    categories: Object.fromEntries(categories.map(key => [key, value.categories?.[key] !== false])),
+    refusalMessage: String(value.refusalMessage || "I can’t help with that request, but I can help with a safer alternative.").trim().slice(0, 500),
+    updatedAt: new Date().toISOString()
+  };
+}
 async function handleAdminWorkspace(request, env, user) {
   const url = new URL(request.url);
+  if (url.pathname === "/api/admin/ai-policy") {
+    if (request.method === "GET") return json({ policy: validateAiPolicy(await readAiPolicy(env) || {}) });
+    if (request.method !== "PUT") return json({ error: "Method not allowed." }, 405);
+    const raw = await request.text();
+    if (raw.length > 5000) return json({ error: "Policy settings are too large." }, 413);
+    let input;
+    try { input = JSON.parse(raw); } catch { return json({ error: "Invalid policy settings." }, 400); }
+    const policy = validateAiPolicy(input?.policy);
+    const response = await dbRequest(env, "diva_ai_policy_settings?on_conflict=singleton", {
+      method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({ singleton: true, policy, updated_at: new Date().toISOString(), updated_by: user.id })
+    });
+    if (!response.ok) return json({ error: "Could not save AI policy settings. Apply the AI policy migration first." }, 502);
+    await dbRequest(env, "diva_admin_audit_log", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ actor_user_id: user.id, action: "ai_policy.updated", target_type: "ai_policy", details: { customRulesEnabled: policy.customRulesEnabled, categories: policy.categories } }) });
+    return json({ policy, saved: true });
+  }
   if (url.pathname === "/api/admin/appearance") return handleAppAppearance(request, env, user);
   if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
   if (url.pathname === "/api/admin/overview") {
