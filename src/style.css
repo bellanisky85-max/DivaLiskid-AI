@@ -1491,3 +1491,81 @@ html, body, #root {
     gap: 6px !important;
   }
 }
+
+
+/* Correct composer order: recorder | compact message field | live AI voice. */
+.app-shell .page-main.chat-page .composer-area > .composer-premium {
+  display: grid !important;
+  grid-template-columns: 34px minmax(0, 1fr) 34px !important;
+  grid-template-rows: 48px !important;
+  align-items: center !important;
+  column-gap: 7px !important;
+  row-gap: 0 !important;
+  min-height: 64px !important;
+  padding: 7px 9px !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .attach-button {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .voice-tools {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  display: grid !important;
+  grid-template-columns: 34px minmax(0, 1fr) 34px !important;
+  align-items: center !important;
+  justify-self: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 6px !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .voice-tools > .voice-tool-recorder {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .voice-tools > textarea {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 64px !important;
+  margin: 0 !important;
+  padding: 9px 8px !important;
+  overflow-y: auto !important;
+  resize: none !important;
+  border: 1px solid #dedede !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  box-sizing: border-box !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .voice-tools > .voice-tool-live {
+  grid-column: 3 !important;
+  grid-row: 1 !important;
+}
+.app-shell .page-main.chat-page .composer-premium > .send-button {
+  grid-column: 3 !important;
+  grid-row: 1 !important;
+}
+.app-shell .page-main.chat-page .composer-premium .voice-inline-recorder {
+  right: 0 !important;
+  bottom: calc(100% + 8px) !important;
+}
+@media (max-width: 520px) {
+  .app-shell .page-main.chat-page .composer-area > .composer-premium {
+    grid-template-columns: 30px minmax(0, 1fr) 30px !important;
+    column-gap: 4px !important;
+    padding: 6px 5px !important;
+  }
+  .app-shell .page-main.chat-page .composer-premium > .voice-tools {
+    grid-template-columns: 30px minmax(0, 1fr) 30px !important;
+    gap: 3px !important;
+  }
+  .app-shell .page-main.chat-page .composer-premium > .voice-tools > textarea {
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+    font-size: 13px !important;
+  }
+}
