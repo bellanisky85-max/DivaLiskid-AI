@@ -8,11 +8,19 @@ export default function VoiceTools({ onSendToAI, onLiveVoice, children }) {
   const [transcript, setTranscript] = useState("");
   const [status, setStatus] = useState("");
   const [sending, setSending] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const recordingStartedAtRef = useRef(0);
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
   const recognitionRef = useRef(null);
   const transcriptRef = useRef("");
   const chunksRef = useRef([]);
+
+  useEffect(() => {
+    if (!recording) return undefined;
+    const timer = window.setInterval(() => setRecordingSeconds(Math.floor((Date.now() - recordingStartedAtRef.current) / 1000)), 250);
+    return () => window.clearInterval(timer);
+  }, [recording]);
 
   useEffect(() => () => {
     try { recorderRef.current?.stop(); } catch {}
@@ -44,24 +52,26 @@ export default function VoiceTools({ onSendToAI, onLiveVoice, children }) {
         streamRef.current = null;
         setRecording(false);
       };
-      recorder.start();
+      recorder.start(250);
+      recordingStartedAtRef.current = Date.now();
+      setRecordingSeconds(0);
       setRecording(true);
-      setStatus("Recording");
+      setStatus("Live recording");
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognition) {
         const recognition = new SpeechRecognition();
         recognition.lang = navigator.language || "en";
         recognition.continuous = true;
-        recognition.interimResults = false;
+        recognition.interimResults = true;
         recognition.onresult = event => {
           let added = "";
+          let interim = "";
           for (let i = event.resultIndex; i < event.results.length; i++) {
             if (event.results[i].isFinal) added += event.results[i][0].transcript + " ";
+            else interim += event.results[i][0].transcript + " ";
           }
-          if (added.trim()) {
-            transcriptRef.current = (transcriptRef.current + " " + added).trim();
-            setTranscript(transcriptRef.current);
-          }
+          if (added.trim()) transcriptRef.current = (transcriptRef.current + " " + added).trim();
+          setTranscript([transcriptRef.current, interim.trim()].filter(Boolean).join(" "));
         };
         recognition.onerror = event => {
           if (event.error !== "no-speech" && event.error !== "aborted") setStatus("Speech transcription is unavailable in this browser.");
@@ -81,7 +91,7 @@ export default function VoiceTools({ onSendToAI, onLiveVoice, children }) {
     try { recognitionRef.current?.stop(); } catch {}
     recognitionRef.current = null;
     setRecording(false);
-    setStatus(transcriptRef.current ? "Ready to send" : "Stopped. No speech transcript was captured.");
+    setStatus(transcriptRef.current ? "Recording stopped · ready to send" : "Stopped. No speech transcript was captured.");
   }
 
   async function sendTranscript() {
@@ -104,11 +114,12 @@ export default function VoiceTools({ onSendToAI, onLiveVoice, children }) {
     {children}
     <button type="button" className="voice-tool-live" title="Start live AI voice chat" aria-label="Start live AI voice chat" onClick={onLiveVoice}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2l2-5 4 10 3-8 2 6 2-3h3"/></svg></button>
     {panel && <div className="voice-inline-recorder" role="group" aria-label="Voice message recorder">
-      <span className={"voice-level-line" + (recording ? " is-recording" : "")}><i/><i/><i/><i/><i/><i/><i/><i/></span>
+      <span className={"voice-level-line" + (recording ? " is-recording" : "")} aria-label={recording ? "Live audio recording" : "Recording stopped"}><i/><i/><i/><i/><i/><i/><i/><i/></span>
+      {recording && <span className="voice-recording-live" role="status">Recording live · {Math.floor(recordingSeconds / 60).toString().padStart(2,"0")}:{(recordingSeconds % 60).toString().padStart(2,"0")}</span>}
       {recording
         ? <button type="button" className="voice-stop" onClick={stopRecording} aria-label="Stop recording">■ Stop</button>
         : <button type="button" className="voice-record" onClick={startRecording} aria-label="Start recording">● Start recording</button>}
-      {!recording && transcript && <button type="button" className="voice-send" onClick={sendTranscript} disabled={sending}>{sending ? "Sending…" : "Send to chat"}</button>}
+      {!recording && transcriptRef.current.trim() && <button type="button" className="voice-send" onClick={sendTranscript} disabled={sending}>{sending ? "Sending…" : "Send to chat"}</button>}
       <button type="button" className="voice-dismiss" onClick={() => { if (recording) stopRecording(); setPanel(""); }} aria-label="Close recorder">×</button>
       {status && <span className="voice-inline-status" role="status">{status}</span>}{!recording && !transcript && status.startsWith("Stopped") && <span className="voice-inline-status">No transcript to send. Try recording again.</span>}
     </div>}

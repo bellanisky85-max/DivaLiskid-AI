@@ -268,7 +268,13 @@ function App() {
     const next = [...messages, { role: "user", content: userContent }];
     setMessages(next);
     setMessage("");
-    if (messageInputRef.current) { messageInputRef.current.style.height = "28px"; messageInputRef.current.style.overflowY = "hidden"; }
+    if (messageInputRef.current) {
+      messageInputRef.current.style.height = "28px";
+      messageInputRef.current.style.overflowY = "hidden";
+      // Keep Android's soft keyboard open after the send gesture.
+      messageInputRef.current.focus({ preventScroll: true });
+      window.requestAnimationFrame(() => messageInputRef.current?.focus({ preventScroll: true }));
+    }
     setPendingFiles([]);
     setError("");
     thinkingStartedAtRef.current = Date.now();
@@ -318,6 +324,7 @@ function App() {
 
       // Add an empty assistant message immediately, then fill it as tokens arrive.
       let reply = "";
+      let firstTokenSeconds = null;
       let streamEngine = "";
       let streamModel = "";
       setMessages([...next, { role: "assistant", content: "" }]);
@@ -341,8 +348,9 @@ function App() {
           ? delta.map(part => typeof part === "string" ? part : part?.text || "").join("")
           : typeof delta === "string" ? delta : "";
         if (piece) {
+          if (firstTokenSeconds === null) firstTokenSeconds = Math.max(0, Math.floor((Date.now() - thinkingStartedAtRef.current) / 1000));
           reply += piece;
-          setMessages([...next, { role: "assistant", content: reply }]);
+          setMessages([...next, { role: "assistant", content: reply, firstTokenSeconds }]);
           if (voiceChatOpen) setVoiceCaption(reply);
         }
       }
@@ -357,7 +365,7 @@ function App() {
       }
       if (buffer) processSseLine(buffer);
       if (!reply.trim()) throw new Error("The AI provider returned an empty answer. Please try again.");
-      setMessages([...next, { role: "assistant", content: reply }]);
+      setMessages([...next, { role: "assistant", content: reply, firstTokenSeconds }]);
 
       // Persist the completed answer after it has already appeared in the chat.
       activeConversationId = await historyPromise;
@@ -456,8 +464,8 @@ function App() {
         {page === "AI Chat" && <section className={"chat-workspace chat-width-" + design.chatWidth + " chat-bg-" + design.chatBackground + " chat-bubble-" + design.bubbleStyle}>
           <div className="messages">
             {messages.length === 0 && <div className="welcome-prompt"><h2>How can I help you today?</h2><p>Ask a question, explore an idea, or attach a file.</p></div>}
-            {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong>{item.role === "assistant" ? <RichMessage content={item.content}/> : <p>{item.content}</p>}</div></div>)}
-            {loading && messages[messages.length - 1]?.role !== "assistant" && <div className="thinking" role="status" aria-live="polite"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking… {thinkingSeconds}s</span></div>}<div ref={messageEndRef}/>
+            {messages.map((item,index) => <div className={item.role === "user" ? "message user-message" : "message assistant-message"} key={index}>{item.role === "assistant" && <span className="assistant-avatar small-avatar">D</span>}<div className="message-body"><strong>{item.role === "user" ? "You" : "DivaLiskid AI"}</strong>{item.role === "assistant" ? <><RichMessage content={item.content}/>{item.firstTokenSeconds !== undefined && <small className="first-token-time">Streaming started in {item.firstTokenSeconds}s</small>}</> : <p>{item.content}</p>}</div></div>)}
+            {loading && (!messages.length || messages[messages.length - 1]?.role !== "assistant" || !messages[messages.length - 1]?.content) && <div className="thinking" role="status" aria-live="polite"><span className="assistant-avatar small-avatar">D</span><span>DivaLiskid AI is thinking… {thinkingSeconds}s</span></div>}<div ref={messageEndRef}/>
           </div>
           <div className="composer-area">
             {pendingFiles.length > 0 && <div className="pending-files">{pendingFiles.map(file => <div className="file-chip" key={file.id}>📎 <span>{file.name}</span><button onClick={() => setPendingFiles(items => items.filter(item => item.id !== file.id))}>×</button></div>)}</div>}
@@ -465,7 +473,7 @@ function App() {
               <input ref={fileInputRef} className="file-input-hidden" type="file" multiple accept="image/*,video/mp4,video/webm,.mp4,.webm,application/pdf,text/plain,text/csv,.txt,.csv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onChange={addAttachments}/>
               <button className="attach-button" type="button" title="Attach a photo, short video or document" aria-label="Attach a photo, short video or document" onClick={() => fileInputRef.current?.click()} disabled={uploading || loading}><span className="attach-symbol">＋</span><span className="attach-label">Attach</span></button>
               <VoiceTools onSendToAI={text => sendMessage("Voice message transcript: " + text)} onLiveVoice={() => { setVoiceChatOpen(true); setVoiceChatActive(true); setVoiceStatus("Voice chat is ready. Tap the microphone to talk."); }}>
-                <textarea ref={messageInputRef} value={message} onChange={e => { const textarea = e.currentTarget; const maxHeight = 64; setMessage(textarea.value); textarea.style.height = "28px"; const contentHeight = textarea.scrollHeight; textarea.style.height = Math.min(contentHeight, maxHeight) + "px"; textarea.style.overflowY = contentHeight > maxHeight ? "auto" : "hidden"; }} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI..." rows={1} disabled={loading}/>
+                <textarea ref={messageInputRef} value={message} onChange={e => { const textarea = e.currentTarget; const maxHeight = 64; setMessage(textarea.value); textarea.style.height = "28px"; const contentHeight = textarea.scrollHeight; textarea.style.height = Math.min(contentHeight, maxHeight) + "px"; textarea.style.overflowY = contentHeight > maxHeight ? "auto" : "hidden"; }} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message DivaLiskid AI..." rows={1}/>
               </VoiceTools>
               <button className={loading ? "send-button stop-generation" : "send-button"} type="button" onClick={() => loading ? stopGeneration() : sendMessage()} disabled={!loading && (uploading || (!message.trim() && pendingFiles.length === 0))} aria-label={loading ? "Stop generating" : "Send message"} title={loading ? "Stop generating" : "Send message"}>{loading ? <span className="send-stop-icon" aria-hidden="true">■</span> : <span className="send-arrow-icon" aria-hidden="true">↑</span>}</button>
             </div>
