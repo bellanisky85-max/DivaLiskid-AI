@@ -381,47 +381,6 @@ function App() {
               visibleReply = reply.replace(imageActionMatch[0], "").trim();
               if (!visibleReply) visibleReply = "I'm creating the image you requested.";
               setMessages([...next, { role: "assistant", content: visibleReply, firstTokenSeconds }]);
-              const imageResponse = await fetch("/api/image", {
-                method: "POST",
-                headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-                body: JSON.stringify({ prompt: imagePrompt, size: "1024x1024" }),
-                signal: requestController.signal
-              });
-              const imagePayload = await imageResponse.json().catch(() => ({}));
-              if (!imageResponse.ok) throw new Error(imagePayload.error || "The image could not be generated.");
-              if (!imagePayload.image_data_url?.startsWith("data:image/")) throw new Error("The image service returned no usable image.");
-              generatedImageDataUrl = imagePayload.image_data_url;
-              visibleReply += "\n\nImage generated successfully.";
-            } else {
-              visibleReply = reply.replace(imageActionMatch[0], "").trim() || "I couldn't prepare a valid image prompt.";
-            }
-          } catch (imageError) {
-            if (imageError.name === "AbortError") throw imageError;
-            visibleReply = (reply.replace(imageActionMatch[0], "").trim() || "I couldn't generate that image.") + "\n\nImage generation failed: " + (imageError.message || "Please try again in AI Image Studio.");
-          }
-        }
-      }
-      setMessages([...next, { role: "assistant", content: visibleReply, firstTokenSeconds }]);
-              const imageResponse = await fetch("/api/image", {
-                method: "POST",
-                headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-                body: JSON.stringify({ prompt: imagePrompt, size: "1024x1024" }),
-                signal: requestController.signal
-              });
-              const imagePayload = await imageResponse.json().catch(() => ({}));
-              if (!imageResponse.ok) throw new Error(imagePayload.error || "The image could not be generated.");
-              if (!imagePayload.image_data_url?.startsWith("data:image/")) throw new Error("The image service returned no usable image.");
-              generatedImageDataUrl = imagePayload.image_data_url;
-              visibleReply += "\\n\\nImage generated successfully.";
-            } else {
-              visibleReply = reply.replace(imageActionMatch[0], "").trim() || "I couldn't prepare a valid image prompt.";
-            }
-          } catch (imageError) {
-            if (imageError.name === "AbortError") throw imageError;
-            visibleReply = (reply.replace(imageActionMatch[0], "").trim() || "I couldn't generate that image.") + "\\n\\nImage generation failed: " + (imageError.message || "Please try again in AI Image Studio.");
-          }
-        }
-      }
       setMessages([...next, { role: "assistant", content: visibleReply, firstTokenSeconds, ...(generatedImageDataUrl ? { imageDataUrl: generatedImageDataUrl } : {}) }]);
 
       // Persist the completed answer after it has already appeared in the chat.
