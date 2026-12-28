@@ -420,9 +420,6 @@ function App() {
 
   if (authChecking) return <div className="auth-loading"><span className="brand-mark">D</span><strong>DivaLiskid AI</strong><span>Loading your workspace…</span></div>;
   if (!session) return <Auth onLogin={setSession} />;
-  const currentThemeLabel = design.theme === "dark" ? "Dark" : "Light";
-  const currentLayoutLabel = ({ modern: "Modern", compact: "Compact", classic: "Classic" })[design.layout] || "Modern";
-  const currentStyleLabel = ({ chatgpt: "Clean", rounded: "Rounded", minimal: "Minimal", classic: "Classic" })[design.bubbleStyle] || "Clean";
 
   return <div className={"app-shell design-theme-" + design.theme + " design-layout-" + design.layout + " design-spacing-" + design.spacing} data-voice-color={design.voiceColor || "purple"} style={{"--design-accent": design.accentColor || (design.accent === "blue" ? "#2563eb" : design.accent === "purple" ? "#7c3aed" : "#111111"), "--design-voice-color": design.voiceColor === "black" ? "#111111" : design.voiceColor === "blue" ? "#2563eb" : "#7c3aed", "--diva-font-size": "15px", "--diva-overlay-color": "124,58,237", "--diva-overlay-opacity": "0.35", "--diva-send-color": design.accentColor || "#7c3aed", "--diva-app-bg": design.chatBackground === "dark" || design.theme === "dark" ? "#17191d" : design.chatBackground === "grey" ? "#f1f2f4" : design.chatBackground === "warm" ? "#faf6ef" : "#ffffff", "--diva-app-surface": design.surfaceColor || "#ffffff", "--diva-app-text": design.textColor || (design.theme === "dark" ? "#f5f5f5" : "#202123")}}>
     {sidebarOpen && <button className="sidebar-backdrop" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)} />}
@@ -448,7 +445,7 @@ function App() {
     <div className="app-content">
       <header className="app-topbar">
         <button className="mobile-menu menu-toggle" onClick={() => setSidebarOpen(open => !open)} aria-label="Toggle navigation menu" aria-expanded={sidebarOpen}>☰</button>
-        <div className="topbar-brand"><span>DivaLiskid AI</span><span className="appearance-current" aria-label={"Current appearance: " + currentThemeLabel + " theme, " + currentLayoutLabel + " layout, " + currentStyleLabel + " style"}><span className="appearance-current-label">CURRENT</span><strong>{currentThemeLabel} · {currentLayoutLabel} · {currentStyleLabel}</strong></span></div>
+        <div className="topbar-brand"><span>DivaLiskid AI</span></div>
       </header>
 
       <main className={page === "Browser" ? "page-main browser-page" : page === "AI Chat" ? "page-main chat-page" : "page-main"}>
